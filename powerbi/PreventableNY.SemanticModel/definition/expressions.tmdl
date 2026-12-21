@@ -1,0 +1,5 @@
+/// Folder that holds the CSV exports written by the SAS programs. End it with a backslash.
+expression DataFolder = "C:\Users\Public\PNY\exports\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 5f9d3812-4967-585f-bfe2-f1f6062f82bf
+
+	annotation PBI_ResultType = Text

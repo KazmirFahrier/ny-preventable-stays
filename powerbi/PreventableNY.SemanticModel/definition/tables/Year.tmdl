@@ -1,0 +1,69 @@
+table 'Year'
+	lineageTag: cc1d9c1b-51d0-5b05-b2d0-634972677a36
+
+	column 'Year'
+		dataType: int64
+		isKey
+		lineageTag: a0578d3c-fa5d-5c8d-b1b2-fdf7e8b5d19d
+		summarizeBy: none
+		sourceColumn: Year
+
+	column 'Software version'
+		dataType: string
+		lineageTag: 1e13c6c2-bf73-50e0-9df6-5ac58994ca37
+		summarizeBy: none
+		sourceColumn: Software version
+
+	column 'ZIPs in file'
+		dataType: int64
+		lineageTag: 69ec35a0-ce0e-51e4-b3b2-ce95b7d1b5ca
+		summarizeBy: none
+		sourceColumn: ZIPs in file
+
+	column 'Measures in file'
+		dataType: int64
+		lineageTag: 0b2f5791-0981-5cf2-a481-ecb67216d2cd
+		summarizeBy: none
+		sourceColumn: Measures in file
+
+	column 'Version changed'
+		dataType: int64
+		isHidden
+		lineageTag: da76786d-502e-5522-8bf9-afe9e73f04ae
+		summarizeBy: none
+		sourceColumn: Version changed
+
+	column 'Version segment'
+		dataType: int64
+		isHidden
+		lineageTag: 3fd685f5-ae8b-5d66-8f7d-386244edf286
+		summarizeBy: none
+		sourceColumn: Version segment
+
+	column 'Note'
+		dataType: string
+		lineageTag: b64cfd5a-0f8c-5622-9648-674aeb809a1e
+		summarizeBy: none
+		sourceColumn: Note
+
+	column 'Version label'
+		dataType: string
+		lineageTag: 91f340a6-2c0b-5af0-ac13-acbe0fd07387
+		summarizeBy: none
+		sourceColumn: Version label
+		sortByColumn: 'Version segment'
+
+	partition 'Year' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_year.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"year", "version", "zips", "measures", "new_version", "version_segment", "note"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"year", Int64.Type}, {"version", type text}, {"zips", Int64.Type}, {"measures", Int64.Type}, {"new_version", Int64.Type}, {"version_segment", Int64.Type}, {"note", type text}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"year", "Year"}, {"version", "Software version"}, {"zips", "ZIPs in file"}, {"measures", "Measures in file"}, {"new_version", "Version changed"}, {"version_segment", "Version segment"}, {"note", "Note"}}),
+				    Labelled = Table.AddColumn(Renamed, "Version label", each Text.From([Version segment]) & ": AHRQ " & (if Text.StartsWith([Software version], "v") then [Software version] else "v" & [Software version]), type text)
+				in
+				    Labelled
+
+	annotation PBI_ResultType = Table

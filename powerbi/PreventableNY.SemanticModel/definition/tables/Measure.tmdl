@@ -1,0 +1,48 @@
+table 'Measure'
+	lineageTag: e636e00c-75df-5311-a618-b458bda88d41
+
+	column 'PQI'
+		dataType: string
+		isKey
+		lineageTag: 1b3defb4-d460-5d20-b8e1-be47515a6ff6
+		summarizeBy: none
+		sourceColumn: PQI
+
+	column 'Measure'
+		dataType: string
+		lineageTag: 071da273-d431-5113-88cf-97501c144a91
+		summarizeBy: none
+		sourceColumn: Measure
+
+	column 'Measure type'
+		dataType: string
+		lineageTag: e5109dfd-107f-5427-a6f3-d7616db90cdf
+		summarizeBy: none
+		sourceColumn: Measure type
+
+	column 'Age base'
+		dataType: string
+		lineageTag: 9bcc7a0c-f4a8-5013-ad6a-7c756fab6adf
+		summarizeBy: none
+		sourceColumn: Age base
+
+	column 'In latest year'
+		dataType: int64
+		isHidden
+		lineageTag: 20c6c1dd-1ca2-5bf1-bbda-e651a758de76
+		summarizeBy: none
+		sourceColumn: In latest year
+
+	partition 'Measure' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_measure.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"pqi", "measure", "measure_type", "age_base", "in_latest_year"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"pqi", type text}, {"measure", type text}, {"measure_type", type text}, {"age_base", type text}, {"in_latest_year", Int64.Type}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"pqi", "PQI"}, {"measure", "Measure"}, {"measure_type", "Measure type"}, {"age_base", "Age base"}, {"in_latest_year", "In latest year"}})
+				in
+				    Renamed
+
+	annotation PBI_ResultType = Table

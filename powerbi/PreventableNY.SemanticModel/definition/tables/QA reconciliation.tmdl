@@ -1,0 +1,68 @@
+table 'QA reconciliation'
+	lineageTag: adfff23e-242f-5193-bd59-e4ff0f625b3c
+
+	column 'Facility ID'
+		dataType: int64
+		lineageTag: d38d184e-4661-546b-9cb7-bc7d0d49f30a
+		summarizeBy: none
+		sourceColumn: Facility ID
+
+	column 'Hospital name'
+		dataType: string
+		lineageTag: e5bc018b-608d-5467-96e4-941bb9c871ea
+		summarizeBy: none
+		sourceColumn: Hospital name
+
+	column 'State total'
+		dataType: int64
+		formatString: #,0
+		lineageTag: f5b12a7d-c71c-599a-9133-ea38fe85bc95
+		summarizeBy: sum
+		sourceColumn: State total
+
+	column 'Rows in file'
+		dataType: int64
+		formatString: #,0
+		lineageTag: a85d6081-2023-5d08-8e7b-8fda20ccc2fa
+		summarizeBy: sum
+		sourceColumn: Rows in file
+
+	column 'Gap'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 9430b104-8c79-5df8-b64a-be01748157b6
+		summarizeBy: sum
+		sourceColumn: Gap
+
+	column 'Gap share'
+		dataType: double
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: d555dbf7-12a9-5346-abe8-42861317f21b
+		summarizeBy: none
+		sourceColumn: Gap share
+
+	column 'Result'
+		dataType: string
+		lineageTag: 8d6ad067-3907-59a3-a22c-6b473c01b7b9
+		summarizeBy: none
+		sourceColumn: Result
+
+	column 'Reason'
+		dataType: string
+		lineageTag: dfa02add-dc65-5400-9f85-a3858073a27a
+		summarizeBy: none
+		sourceColumn: Reason
+
+	partition 'QA reconciliation' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "qa_hospital_reconciliation.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"facility_id", "hospital_name", "state_total", "row_total", "gap", "gap_pct", "result", "reason"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"facility_id", Int64.Type}, {"hospital_name", type text}, {"state_total", Int64.Type}, {"row_total", Int64.Type}, {"gap", Int64.Type}, {"gap_pct", type number}, {"result", type text}, {"reason", type text}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"facility_id", "Facility ID"}, {"hospital_name", "Hospital name"}, {"state_total", "State total"}, {"row_total", "Rows in file"}, {"gap", "Gap"}, {"gap_pct", "Gap share"}, {"result", "Result"}, {"reason", "Reason"}})
+				in
+				    Renamed
+
+	annotation PBI_ResultType = Table

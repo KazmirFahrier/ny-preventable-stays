@@ -1,0 +1,24 @@
+table 'Payer'
+	lineageTag: 775b0147-a686-59b3-aff5-fee9d087adac
+
+	column 'Payer'
+		dataType: string
+		isKey
+		lineageTag: 35c8993c-1183-5e07-999f-5a1f1ea1e89c
+		summarizeBy: none
+		sourceColumn: Payer
+
+	partition 'Payer' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "fact_stays_2024.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"payer"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"payer", type text}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"payer", "Payer"}}),
+				    Uniq = Table.Distinct(Renamed)
+				in
+				    Uniq
+
+	annotation PBI_ResultType = Table

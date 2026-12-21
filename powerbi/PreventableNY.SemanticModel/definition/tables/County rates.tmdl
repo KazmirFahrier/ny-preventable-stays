@@ -1,0 +1,59 @@
+table 'County rates'
+	lineageTag: 5504300d-3e2a-5ffd-bcb3-b8a7f1835d10
+
+	column 'County'
+		dataType: string
+		isHidden
+		lineageTag: 634d26f8-17e5-5566-a92e-866039e11a44
+		summarizeBy: none
+		sourceColumn: County
+
+	column 'Year'
+		dataType: int64
+		isHidden
+		lineageTag: a8038750-ae84-5958-8e22-5f08c36345cc
+		summarizeBy: none
+		sourceColumn: Year
+
+	column 'PQI'
+		dataType: string
+		isHidden
+		lineageTag: 29256edc-6023-5a2c-b314-3198b2331b16
+		summarizeBy: none
+		sourceColumn: PQI
+
+	column 'Observed'
+		dataType: double
+		isHidden
+		lineageTag: 7f97eaa5-b081-51ca-b2bf-05399c476bbe
+		summarizeBy: none
+		sourceColumn: Observed
+
+	column 'Expected'
+		dataType: double
+		isHidden
+		lineageTag: 078bbebf-0c4f-5aff-a7bb-c3582c190c2d
+		summarizeBy: none
+		sourceColumn: Expected
+
+	column 'Ratio'
+		dataType: double
+		isHidden
+		lineageTag: 37674ca3-97ea-5437-a110-dccca39c0231
+		summarizeBy: none
+		sourceColumn: Ratio
+
+	partition 'County rates' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "fact_pqi_county.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"county", "year", "pqi", "observed", "expected", "oe_ratio"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"county", type text}, {"year", Int64.Type}, {"pqi", type text}, {"observed", type number}, {"expected", type number}, {"oe_ratio", type number}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"county", "County"}, {"year", "Year"}, {"pqi", "PQI"}, {"observed", "Observed"}, {"expected", "Expected"}, {"oe_ratio", "Ratio"}}),
+				    Counties = Table.SelectRows(Renamed, each [County] <> "Statewide")
+				in
+				    Counties
+
+	annotation PBI_ResultType = Table

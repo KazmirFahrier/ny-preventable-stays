@@ -1,0 +1,6 @@
+role 'Region Central NY'
+	modelPermission: read
+
+	tablePermission Region = 'Region'[Region] = "Central NY"
+
+	annotation PBI_Id = d86ec67ca576559e811d9eaa878db153

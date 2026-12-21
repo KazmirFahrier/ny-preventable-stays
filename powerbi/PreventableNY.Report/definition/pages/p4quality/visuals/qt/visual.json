@@ -1,0 +1,200 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "qt",
+  "position": {
+    "x": 24,
+    "y": 180,
+    "z": 7000,
+    "height": 310,
+    "width": 800,
+    "tabOrder": 7000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "QA reconciliation"
+                    }
+                  },
+                  "Property": "Hospital name"
+                }
+              },
+              "queryRef": "QA reconciliation.Hospital name",
+              "nativeQueryRef": "Hospital name"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "QA reconciliation"
+                    }
+                  },
+                  "Property": "State total"
+                }
+              },
+              "queryRef": "QA reconciliation.State total",
+              "nativeQueryRef": "State total"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "QA reconciliation"
+                    }
+                  },
+                  "Property": "Rows in file"
+                }
+              },
+              "queryRef": "QA reconciliation.Rows in file",
+              "nativeQueryRef": "Rows in file"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "QA reconciliation"
+                    }
+                  },
+                  "Property": "Gap"
+                }
+              },
+              "queryRef": "QA reconciliation.Gap",
+              "nativeQueryRef": "Gap"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "QA reconciliation"
+                    }
+                  },
+                  "Property": "Gap share"
+                }
+              },
+              "queryRef": "QA reconciliation.Gap share",
+              "nativeQueryRef": "Gap share"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "QA reconciliation"
+                    }
+                  },
+                  "Property": "Result"
+                }
+              },
+              "queryRef": "QA reconciliation.Result",
+              "nativeQueryRef": "Result"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "QA reconciliation"
+                    }
+                  },
+                  "Property": "Reason"
+                }
+              },
+              "queryRef": "QA reconciliation.Reason",
+              "nativeQueryRef": "Reason"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "QA reconciliation"
+                  }
+                },
+                "Property": "Gap"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ],
+        "isDefaultSort": false
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Hospital totals against the state table, largest shortfall first'"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "11D"
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#252423'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Reconciliation table by hospital'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

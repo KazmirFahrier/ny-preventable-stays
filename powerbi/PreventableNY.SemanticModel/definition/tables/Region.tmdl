@@ -1,0 +1,27 @@
+table 'Region'
+	lineageTag: 035195c2-2f98-52da-a6f1-f0d90343a01c
+
+	column 'Region'
+		dataType: string
+		isKey
+		lineageTag: 45665491-f78f-5c34-8c8c-3ccd3924dd62
+		summarizeBy: none
+		sourceColumn: Region
+		sortByColumn: 'Region order'
+
+	column 'Region order'
+		dataType: int64
+		isHidden
+		lineageTag: c8fec550-af23-503f-b198-2889e8323d02
+		summarizeBy: none
+		sourceColumn: Region order
+
+	partition 'Region' = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [Region = text, #"Region order" = Int64.Type], {{"New York City", 1}, {"Long Island", 2}, {"Hudson Valley", 3}, {"Capital/Adirondacks", 4}, {"Central NY", 5}, {"Finger Lakes", 6}, {"Southern Tier", 7}, {"Western NY", 8}, {"Unassigned", 9}})
+				in
+				    Source
+
+	annotation PBI_ResultType = Table

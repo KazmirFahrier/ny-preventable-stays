@@ -1,0 +1,59 @@
+table 'ZIP rates'
+	lineageTag: e10b72a6-4af4-5d43-a42d-e722e46d7c86
+
+	column 'ZIP'
+		dataType: string
+		isHidden
+		lineageTag: 5845cd01-50fa-56c6-bc41-c9834e8f777a
+		summarizeBy: none
+		sourceColumn: ZIP
+
+	column 'Year'
+		dataType: int64
+		isHidden
+		lineageTag: d1ead9f9-e4b3-56cd-9d24-d7bc0cdf8d45
+		summarizeBy: none
+		sourceColumn: Year
+
+	column 'PQI'
+		dataType: string
+		isHidden
+		lineageTag: 82dcd09b-c3f3-5a34-b230-aec1ec3ced3e
+		summarizeBy: none
+		sourceColumn: PQI
+
+	column 'Observed'
+		dataType: double
+		isHidden
+		lineageTag: 9a2c9249-f41d-5ff6-b8b8-558b01c91033
+		summarizeBy: none
+		sourceColumn: Observed
+
+	column 'Expected'
+		dataType: double
+		isHidden
+		lineageTag: 856a6779-e21c-5efa-9a87-c45db596a7be
+		summarizeBy: none
+		sourceColumn: Expected
+
+	column 'Ratio'
+		dataType: double
+		isHidden
+		lineageTag: 55392029-8fd8-5522-8927-a5d2891cbf48
+		summarizeBy: none
+		sourceColumn: Ratio
+
+	partition 'ZIP rates' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "fact_pqi_zip.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"zip", "year", "pqi", "observed", "expected", "oe_ratio"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"zip", type text}, {"year", Int64.Type}, {"pqi", type text}, {"observed", type number}, {"expected", type number}, {"oe_ratio", type number}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"zip", "ZIP"}, {"year", "Year"}, {"pqi", "PQI"}, {"observed", "Observed"}, {"expected", "Expected"}, {"oe_ratio", "Ratio"}}),
+				    Zips = Table.SelectRows(Renamed, each [ZIP] <> "Statewide")
+				in
+				    Zips
+
+	annotation PBI_ResultType = Table

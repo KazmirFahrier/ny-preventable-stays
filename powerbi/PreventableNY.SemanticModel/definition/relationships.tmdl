@@ -1,0 +1,55 @@
+relationship f740fa91-322f-5f92-9348-f1997657499c
+	fromColumn: 'County'.'Region'
+	toColumn: 'Region'.'Region'
+
+relationship a02152f9-5321-534f-a4ea-bb05d99e8b6c
+	fromColumn: 'ZIP'.'Region'
+	toColumn: 'Region'.'Region'
+
+relationship f5a2360c-a030-55e4-a3ef-a97e8b140228
+	fromColumn: 'Hospital'.'Region'
+	toColumn: 'Region'.'Region'
+
+relationship 8824b7b0-b574-56e9-965e-f12287e2aad0
+	fromColumn: 'County rates'.'County'
+	toColumn: 'County'.'County'
+
+relationship 305850f1-4689-5c8a-9e04-38fcfdb3e36b
+	fromColumn: 'County rates'.'Year'
+	toColumn: 'Year'.'Year'
+
+relationship cde3336b-432c-5e55-9436-92ea645155aa
+	fromColumn: 'County rates'.'PQI'
+	toColumn: 'Measure'.'PQI'
+
+relationship 3c1b86d6-0782-550d-8a90-76cf4b2f8441
+	fromColumn: 'Statewide rates'.'Year'
+	toColumn: 'Year'.'Year'
+
+relationship d7b56491-4fe5-5586-b994-6bc0b94032c4
+	fromColumn: 'Statewide rates'.'PQI'
+	toColumn: 'Measure'.'PQI'
+
+relationship ad0e3f42-13b2-5ec8-a5b7-6bc30cbff2d8
+	fromColumn: 'ZIP rates'.'ZIP'
+	toColumn: 'ZIP'.'ZIP'
+
+relationship 358ef385-b7d6-5970-91c7-e598021e7300
+	fromColumn: 'ZIP rates'.'Year'
+	toColumn: 'Year'.'Year'
+
+relationship 531a949b-5d1e-5555-b738-12f2671b85ad
+	fromColumn: 'ZIP rates'.'PQI'
+	toColumn: 'Measure'.'PQI'
+
+relationship 8aaa3c8c-b27a-579e-86de-2bba17accec2
+	fromColumn: 'Stays 2024'.'Facility ID'
+	toColumn: 'Hospital'.'Facility ID'
+
+relationship 24e63993-c376-5896-a8af-207a31de2179
+	fromColumn: 'Stays 2024'.'DRG'
+	toColumn: 'Condition'.'DRG'
+
+relationship c17920ed-66df-5d26-b30d-bac466e34f20
+	fromColumn: 'Stays 2024'.'Payer'
+	toColumn: 'Payer'.'Payer'

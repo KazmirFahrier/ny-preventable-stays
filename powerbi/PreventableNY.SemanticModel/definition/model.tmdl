@@ -1,0 +1,33 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+
+	annotation __PBI_TimeIntelligenceEnabled = 0
+
+ref table 'Year'
+ref table 'Measure'
+ref table 'ZIP'
+ref table 'Hospital'
+ref table 'County'
+ref table 'County rates'
+ref table 'Statewide rates'
+ref table 'ZIP rates'
+ref table 'Stays 2024'
+ref table 'Condition'
+ref table 'Payer'
+ref table 'QA reconciliation'
+ref table 'QA data traps'
+ref table 'QA row counts'
+ref table 'Region'
+ref table 'Metrics'
+
+ref role 'Region New York City'
+ref role 'Region Long Island'
+ref role 'Region Hudson Valley'
+ref role 'Region Capital and Adirondacks'
+ref role 'Region Central NY'
+ref role 'Region Finger Lakes'
+ref role 'Region Southern Tier'
+ref role 'Region Western NY'

@@ -1,0 +1,45 @@
+table 'Hospital'
+	lineageTag: fb6892e7-430d-5dd9-b77d-9a7a29cf25d9
+
+	column 'Facility ID'
+		dataType: int64
+		isKey
+		isHidden
+		lineageTag: 70823f79-947c-542d-bd6e-9562315cd49b
+		summarizeBy: none
+		sourceColumn: Facility ID
+
+	column 'Hospital'
+		dataType: string
+		lineageTag: d567afd0-d718-5f38-9d54-b6c5356e17e2
+		summarizeBy: none
+		sourceColumn: Hospital
+
+	column 'County'
+		dataType: string
+		lineageTag: 39a0b6d9-386f-55b3-9ff0-8d24aa371c29
+		summarizeBy: none
+		sourceColumn: County
+
+	column 'Region'
+		dataType: string
+		isHidden
+		lineageTag: f383415c-bc97-5516-b3ff-f47989bdb559
+		summarizeBy: none
+		sourceColumn: Region
+
+	partition 'Hospital' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_hospital.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"facility_id", "hospital", "county", "region"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"facility_id", Int64.Type}, {"hospital", type text}, {"county", type text}, {"region", type text}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"facility_id", "Facility ID"}, {"hospital", "Hospital"}, {"county", "County"}, {"region", "Region"}}),
+				    Proper = Table.TransformColumns(Renamed, {{"Hospital", each if _ = Text.Upper(_) then List.Accumulate({{"'S ", "'s "}, {"Lij", "LIJ"}, {"Nyu", "NYU"}, {"Suny", "SUNY"}, {"Newyork", "NewYork"}, {" Of ", " of "}, {" And ", " and "}, {" At ", " at "}}, Text.Proper(_), (s, r) => Text.Replace(s, r{0}, r{1})) else _, type text}}),
+				    Named = Table.CombineColumns(Table.TransformColumnTypes(Table.DuplicateColumn(Proper, "Facility ID", "id2"), {{"id2", type text}}), {"Hospital", "id2"}, each if _{1} = "0" then _{0} else _{0} & " (" & _{1} & ")", "Hospital")
+				in
+				    Named
+
+	annotation PBI_ResultType = Table

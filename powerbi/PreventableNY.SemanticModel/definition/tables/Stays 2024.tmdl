@@ -1,0 +1,71 @@
+table 'Stays 2024'
+	lineageTag: b506957b-e404-507a-83b6-264ca61a56b1
+
+	column 'Facility ID'
+		dataType: int64
+		isHidden
+		lineageTag: eabb329b-4512-5ce7-97e5-5e6098d1a181
+		summarizeBy: none
+		sourceColumn: Facility ID
+
+	column 'DRG'
+		dataType: string
+		isHidden
+		lineageTag: b1dc26e6-4d1c-500b-8ab9-e4eeac3e0f06
+		summarizeBy: none
+		sourceColumn: DRG
+
+	column 'Payer'
+		dataType: string
+		isHidden
+		lineageTag: 96c53ed5-a059-5570-aee6-d72ecf1acdb7
+		summarizeBy: none
+		sourceColumn: Payer
+
+	column 'Age group'
+		dataType: string
+		lineageTag: ffc8a067-f0a0-5090-b24b-6701704316a0
+		summarizeBy: none
+		sourceColumn: Age group
+
+	column 'Stay count'
+		dataType: int64
+		isHidden
+		lineageTag: f2893901-0369-58b3-81ff-0cdcc1c294ba
+		summarizeBy: none
+		sourceColumn: Stay count
+
+	column 'Days'
+		dataType: double
+		isHidden
+		lineageTag: 9d8f665c-e46a-59e9-903f-648ec50468c3
+		summarizeBy: none
+		sourceColumn: Days
+
+	column 'Cost'
+		dataType: double
+		isHidden
+		lineageTag: 537fc695-a9da-5513-a414-2f6910fb107d
+		summarizeBy: none
+		sourceColumn: Cost
+
+	column 'Charges'
+		dataType: double
+		isHidden
+		lineageTag: b431d9ec-39e4-511c-93c7-5c004629a315
+		summarizeBy: none
+		sourceColumn: Charges
+
+	partition 'Stays 2024' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "fact_stays_2024.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"facility_id", "drg", "payer", "age_group", "stays", "los_days", "cost", "charges"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"facility_id", Int64.Type}, {"drg", type text}, {"payer", type text}, {"age_group", type text}, {"stays", Int64.Type}, {"los_days", type number}, {"cost", type number}, {"charges", type number}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"facility_id", "Facility ID"}, {"drg", "DRG"}, {"payer", "Payer"}, {"age_group", "Age group"}, {"stays", "Stay count"}, {"los_days", "Days"}, {"cost", "Cost"}, {"charges", "Charges"}})
+				in
+				    Renamed
+
+	annotation PBI_ResultType = Table

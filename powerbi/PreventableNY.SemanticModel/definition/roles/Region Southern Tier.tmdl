@@ -1,0 +1,6 @@
+role 'Region Southern Tier'
+	modelPermission: read
+
+	tablePermission Region = 'Region'[Region] = "Southern Tier"
+
+	annotation PBI_Id = c8a4e36a30285069b3ca327b5a5f1133

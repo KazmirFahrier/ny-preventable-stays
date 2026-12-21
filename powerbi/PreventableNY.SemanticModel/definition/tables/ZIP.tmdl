@@ -1,0 +1,49 @@
+table 'ZIP'
+	lineageTag: 52c2a865-d292-5ebc-a0b3-cacad3bd7eb0
+
+	column 'ZIP'
+		dataType: string
+		isKey
+		lineageTag: 2393477b-6786-5d79-ab34-abff92d97524
+		summarizeBy: none
+		sourceColumn: ZIP
+
+	column 'County'
+		dataType: string
+		lineageTag: aff8d245-6ed4-55e3-9d4f-b547e039724a
+		summarizeBy: none
+		sourceColumn: County
+
+	column 'Region'
+		dataType: string
+		isHidden
+		lineageTag: 30e058d2-b7b3-59ba-b84c-ab459a67d089
+		summarizeBy: none
+		sourceColumn: Region
+
+	column 'Borough'
+		dataType: string
+		lineageTag: 4beef947-99d3-58f4-965e-2d9a3429e522
+		summarizeBy: none
+		sourceColumn: Borough
+
+	column 'Adults'
+		dataType: double
+		formatString: #,0
+		lineageTag: 6040fb05-9d1b-5cb1-ba02-da6a05bab7d7
+		summarizeBy: sum
+		sourceColumn: Adults
+
+	partition 'ZIP' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "dim_zip.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"zip", "county", "region", "borough", "pop18"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"zip", type text}, {"county", type text}, {"region", type text}, {"borough", type text}, {"pop18", type number}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"zip", "ZIP"}, {"county", "County"}, {"region", "Region"}, {"borough", "Borough"}, {"pop18", "Adults"}})
+				in
+				    Renamed
+
+	annotation PBI_ResultType = Table

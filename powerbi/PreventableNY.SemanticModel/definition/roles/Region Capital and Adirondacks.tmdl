@@ -1,0 +1,6 @@
+role 'Region Capital and Adirondacks'
+	modelPermission: read
+
+	tablePermission Region = 'Region'[Region] = "Capital/Adirondacks"
+
+	annotation PBI_Id = 058dde7a84e359d485d82cfe7ec9bc01

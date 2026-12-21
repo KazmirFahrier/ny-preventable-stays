@@ -1,0 +1,35 @@
+table 'QA data traps'
+	lineageTag: dc7e7105-ff2e-5d5d-a67f-a3082868ae67
+
+	column 'Trap'
+		dataType: string
+		lineageTag: ee1450e0-c7a4-5e4a-852d-91c7e76251ea
+		summarizeBy: none
+		sourceColumn: Trap
+
+	column 'Rows affected'
+		dataType: int64
+		formatString: #,0
+		lineageTag: f27c5e6b-61a9-521c-a944-05d012bb6852
+		summarizeBy: none
+		sourceColumn: Rows affected
+
+	column 'Fix'
+		dataType: string
+		lineageTag: 3687e46c-9b34-5bdb-bb41-35c8b3a382f8
+		summarizeBy: none
+		sourceColumn: Fix
+
+	partition 'QA data traps' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "qa_trap_log.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"trap", "rows", "fix"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"trap", type text}, {"rows", Int64.Type}, {"fix", type text}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"trap", "Trap"}, {"rows", "Rows affected"}, {"fix", "Fix"}})
+				in
+				    Renamed
+
+	annotation PBI_ResultType = Table

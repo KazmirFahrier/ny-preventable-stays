@@ -1,0 +1,37 @@
+table 'County'
+	lineageTag: 311c7836-65c4-59aa-a87a-50ca0731c98d
+
+	column 'County'
+		dataType: string
+		isKey
+		lineageTag: a790335f-daf2-54c7-9716-ff55c9100d3d
+		summarizeBy: none
+		sourceColumn: County
+
+	column 'Region'
+		dataType: string
+		isHidden
+		lineageTag: 0333911d-8182-5ecc-8f92-3b60f923777b
+		summarizeBy: none
+		sourceColumn: Region
+
+	column 'Borough'
+		dataType: string
+		lineageTag: 6256e4df-dfd4-55b9-b4a4-c64463c6f253
+		summarizeBy: none
+		sourceColumn: Borough
+
+	partition 'County' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "fact_pqi_county.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"county", "region", "borough"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"county", type text}, {"region", type text}, {"borough", type text}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"county", "County"}, {"region", "Region"}, {"borough", "Borough"}}),
+				    County = Table.Distinct(Table.SelectColumns(Table.SelectRows(Renamed, each [County] <> "Statewide"), {"County", "Region", "Borough"}))
+				in
+				    County
+
+	annotation PBI_ResultType = Table

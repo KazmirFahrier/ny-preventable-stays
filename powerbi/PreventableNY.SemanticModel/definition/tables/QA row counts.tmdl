@@ -1,0 +1,28 @@
+table 'QA row counts'
+	lineageTag: b89fff0c-489f-519b-9295-ba72445e2a04
+
+	column 'Table'
+		dataType: string
+		lineageTag: 587c397e-221d-59f2-847c-c95fe9c45882
+		summarizeBy: none
+		sourceColumn: Table
+
+	column 'SAS rows'
+		dataType: int64
+		lineageTag: cae47e0e-1f27-5dae-b774-f6c17c7f0f39
+		summarizeBy: none
+		sourceColumn: SAS rows
+
+	partition 'QA row counts' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "qa_row_counts.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Picked = Table.SelectColumns(Headers, {"table_name", "rows"}),
+				    Typed = Table.TransformColumnTypes(Picked, {{"table_name", type text}, {"rows", Int64.Type}}, "en-US"),
+				    Renamed = Table.RenameColumns(Typed, {{"table_name", "Table"}, {"rows", "SAS rows"}})
+				in
+				    Renamed
+
+	annotation PBI_ResultType = Table

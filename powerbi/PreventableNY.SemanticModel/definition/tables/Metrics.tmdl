@@ -1,0 +1,155 @@
+table 'Metrics'
+	lineageTag: 6b1b2aaf-3517-5180-ba5d-6dbf094790a1
+
+	/// Published rate per 100,000 adults. Blank unless one county, one year and one measure are in view: rates are never added or averaged.
+	measure 'Observed rate' = IF(HASONEVALUE('Year'[Year]) && HASONEVALUE('Measure'[PQI]) && HASONEVALUE('County'[County]), MAX('County rates'[Observed]))
+		formatString: #,0
+		displayFolder: County
+		lineageTag: 7f089a1d-f300-5f96-960b-d2dad5f14283
+
+	/// State expected rate, adjusted for age, sex and race/ethnicity.
+	measure 'Expected rate' = IF(HASONEVALUE('Year'[Year]) && HASONEVALUE('Measure'[PQI]) && HASONEVALUE('County'[County]), MAX('County rates'[Expected]))
+		formatString: #,0
+		displayFolder: County
+		lineageTag: 55dd4362-b7b4-51b9-90f7-9d66c23f82cb
+
+	/// Observed divided by expected. 1.00 means as expected for the population.
+	measure 'O/E ratio' = DIVIDE([Observed rate], [Expected rate])
+		formatString: 0.00
+		displayFolder: County
+		lineageTag: c1178aaf-6f61-5b61-9a09-054291ece183
+
+	/// Published statewide rate for the same year and measure.
+	measure 'Statewide rate' = IF(HASONEVALUE('Year'[Year]) && HASONEVALUE('Measure'[PQI]), MAX('Statewide rates'[Observed]))
+		formatString: #,0
+		displayFolder: County
+		lineageTag: 6e7b60fa-5f52-5c0c-8564-0ef99f0bc621
+
+	/// Blank when the measuring software changed between the two years, because the rates are then not comparable.
+	measure 'Change from prior year' =
+			VAR y = SELECTEDVALUE('Year'[Year])
+			VAR seg = SELECTEDVALUE('Year'[Version segment])
+			VAR prevSeg = CALCULATE(MAX('Year'[Version segment]), REMOVEFILTERS('Year'), 'Year'[Year] = y - 1)
+			VAR prevRate = CALCULATE([Observed rate], REMOVEFILTERS('Year'), 'Year'[Year] = y - 1)
+			RETURN
+				IF(seg = prevSeg && NOT ISBLANK(prevRate), DIVIDE([Observed rate] - prevRate, prevRate))
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: County
+		lineageTag: 0b15bbac-a5bc-5c4e-bce5-d8339107edd0
+
+	measure 'Comparability note' =
+			VAR y = SELECTEDVALUE('Year'[Year])
+			VAR seg = SELECTEDVALUE('Year'[Version segment])
+			VAR prevSeg = CALCULATE(MAX('Year'[Version segment]), REMOVEFILTERS('Year'), 'Year'[Year] = y - 1)
+			RETURN
+				SWITCH(TRUE(),
+					ISBLANK(y), "Pick one year",
+					ISBLANK(prevSeg), "First year in the file: no earlier year to compare",
+					seg = prevSeg, y & " and " & (y - 1) & " used the same software, so the change is shown",
+					"The software changed between " & (y - 1) & " and " & y & ", so no change is shown")
+		displayFolder: County
+		lineageTag: 70b6443e-ea3b-56de-8b0a-b3e3b6f43b98
+
+	measure 'Counties above expected' = COUNTROWS(FILTER(VALUES('County'[County]), [O/E ratio] > 1))
+		formatString: 0
+		displayFolder: County
+		lineageTag: 82b6ec46-f270-5921-af2b-3833456bf8fa
+
+	measure 'Counties in view' = COUNTROWS(FILTER(VALUES('County'[County]), NOT ISBLANK([Observed rate])))
+		formatString: 0
+		displayFolder: County
+		lineageTag: a0849353-4364-5762-a813-6c6ac13e796c
+
+	measure 'Ratio color' =
+			VAR r = [O/E ratio]
+			RETURN
+				SWITCH(TRUE(), ISBLANK(r), "#FFFFFF", r >= 1.25, "#E08214", r >= 1.1, "#FDB863", r > 0.9, "#F7F7F7", r > 0.75, "#B2ABD2", "#8073AC")
+		isHidden
+		displayFolder: County
+		lineageTag: f617f65c-3971-5ad4-a4d2-f8cfc03ba495
+
+	/// Before the small-cell rule. Used for totals and checks only.
+	measure 'Stays, all cells' = SUM('Stays 2024'[Stay count])
+		formatString: #,0
+		isHidden
+		displayFolder: Hospital stays
+		lineageTag: 163d32b6-7dcc-5bd2-a664-106af1cacd72
+
+	/// Adult stays in seven diagnosis groups: an approximation, not the PQI. Counts of 1 to 10 are blank.
+	measure 'Stays' = VAR n = [Stays, all cells] RETURN IF(n > 10, n)
+		formatString: #,0
+		displayFolder: Hospital stays
+		lineageTag: d9c6d39d-21f4-52d9-be05-bd1617c6599f
+
+	/// First-listed payer is Medicaid. Counts of 1 to 10 are blank.
+	measure 'Medicaid stays' = VAR n = CALCULATE([Stays, all cells], 'Payer'[Payer] = "Medicaid") RETURN IF(n > 10, n)
+		formatString: #,0
+		displayFolder: Hospital stays
+		lineageTag: eb3b50e1-7faa-594f-b691-edb64dac3537
+
+	measure 'Medicaid share' = DIVIDE([Medicaid stays], [Stays])
+		formatString: 0.0%
+		displayFolder: Hospital stays
+		lineageTag: 4f112df0-bbea-53c9-a814-c716949429c8
+
+	/// Mean estimated cost: charges times the hospital's audited 2021 cost-to-charge ratio.
+	measure 'Cost per stay' = IF([Stays, all cells] > 10, DIVIDE(SUM('Stays 2024'[Cost]), [Stays, all cells]))
+		formatString: $#,0
+		displayFolder: Hospital stays
+		lineageTag: cdbad865-ec9d-5d31-9072-fb283048a2d3
+
+	measure 'Average days' = IF([Stays, all cells] > 10, DIVIDE(SUM('Stays 2024'[Days]), [Stays, all cells]))
+		formatString: 0.0
+		displayFolder: Hospital stays
+		lineageTag: 34b4679a-2c01-5f77-8188-84488d1a14ce
+
+	measure 'Small-number flag' = VAR n = [Stays, all cells] RETURN SWITCH(TRUE(), ISBLANK(n), BLANK(), n <= 10, "Suppressed", n < 20, "Unreliable", "OK")
+		displayFolder: Hospital stays
+		lineageTag: ca82c286-b7b2-583d-8f7e-26c74f3976d2
+
+	/// Hospital by diagnosis-group cells blanked for holding 1 to 10 stays.
+	measure 'Suppressed hospital cells' = COUNTROWS(FILTER(CROSSJOIN(VALUES('Hospital'[Hospital]), VALUES('Condition'[Condition])), VAR n = [Stays, all cells] RETURN n >= 1 && n <= 10))
+		formatString: #,0
+		displayFolder: Quality
+		lineageTag: 56831de5-1251-5657-a99f-b8df47a27d1a
+
+	measure 'Rows loaded' = COUNTROWS('ZIP rates') + COUNTROWS('County rates') + COUNTROWS('Statewide rates') + COUNTROWS('Stays 2024')
+		formatString: #,0
+		displayFolder: Quality
+		lineageTag: 00588bd4-3499-5a44-94a2-502c70d3c907
+
+	measure 'Hospitals checked' = COUNTROWS('QA reconciliation')
+		formatString: #,0
+		displayFolder: Quality
+		lineageTag: ce34e38a-f083-5108-99b5-8a3a6fb4517f
+
+	measure 'Hospitals within 0.5%' = CALCULATE([Hospitals checked], 'QA reconciliation'[Result] = "Within 0.5%")
+		formatString: #,0
+		displayFolder: Quality
+		lineageTag: 7e28a200-c16b-5501-822a-00b6162eed1c
+
+	/// Rows with a hospital ID against the state facility table.
+	measure 'Gap, all stays' =
+			VAR gap = SUM('QA reconciliation'[Gap])
+			RETURN
+				DIVIDE(gap, SUM('QA reconciliation'[State total]))
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Quality
+		lineageTag: 794ef158-86a2-5b81-a884-f1875dc61916
+
+	column 'x'
+		dataType: string
+		isHidden
+		lineageTag: e009d1f6-1e73-5f5e-92d5-fd99fe2ae614
+		summarizeBy: none
+		sourceColumn: x
+
+	partition 'Metrics' = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [x = text], {})
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
