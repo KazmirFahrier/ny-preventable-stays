@@ -12,6 +12,8 @@ All files were read on December 21, 2026. Raw files are not committed; `sas/01_i
 | 2020 ZCTA to county relationship file | U.S. Census Bureau | ZIP to county |
 | Community Health Survey 2020, public use file | NYC Health Department | Citywide access estimates |
 | Published CHS borough estimates, 2022 | NYC Environment and Health Data Portal, indicators 2151 and 2132 | Borough access context |
+| PLUTO 26v3 | NYC Planning, NYC Open Data `64uk-42ks` | Share of each ZIP's homes in a council district |
+| 2020 cartographic boundary files, ZIP and county | U.S. Census Bureau | Map shapes |
 | 2000 US standard population, single ages | SEER / Census P25-1130 | Age adjustment |
 
 ## Rules taken from the sources

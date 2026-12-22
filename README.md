@@ -1,0 +1,64 @@
+# Preventable NY
+
+**The Bronx had 39% more preventable hospital stays than expected in 2023. Brooklyn had 15% fewer.**
+
+![Map of New York ZIP codes colored by observed divided by expected preventable stays, 2023. High ratios cluster in the Bronx and several upstate cities.](docs/images/map.png)
+
+Some hospital stays can often be avoided with good care outside the hospital: diabetes complications, asthma, heart failure, high blood pressure, pneumonia and urinary infections. This project measures where they happen in New York State, for every ZIP code and county, from public data. It also shows which differences are too small to trust.
+
+Start with the [four-page data brief](brief/preventable_ny_brief.pdf).
+
+## What the data shows
+
+- **The gap is wide.** Counties ranged from 0.53 times their expected rate (Tompkins) to 1.73 times (Cortland) in 2023. The state had 1,105 stays per 100,000 adults.
+- **Few ZIPs clearly stand out.** 151 of 1,490 ZIPs had at least 1.5 times the expected stays, but only 35 pass a strict test that allows for chance and for ordinary differences between places. 14 of the 35 are in the Bronx.
+- **Age does not explain the Bronx.** With age taken into account, its 2024 rate was 1.8 times that of the next-highest area.
+- **These stays are costly.** Seven related diagnosis groups made up 179,746 adult stays in 2024, with an estimated hospital cost of $3.4 billion. Medicaid was the first payer for 20%.
+- **There is no single 15-year trend.** The state changed its counting software 7 times between 2009 and 2023. Every chart here breaks at those points.
+
+## What is in this repository
+
+| Piece | What it does | Tool |
+| :- | :- | :- |
+| [Data brief](brief/preventable_ny_brief.pdf) | Four pages: findings, map, boroughs, methods | SAS results, Python charts |
+| [Analysis programs](sas) | Import, checks, rates, age adjustment, survey estimates, suppression, exports | SAS |
+| [Run logs](logs) | The saved log of every program, with no errors or warnings | SAS |
+| [Scorecard](powerbi) | Counties, hospitals with drill-through, data quality, one security role per region | Power BI |
+| [Three data requests](requests) | A council office, a program manager and a press officer each ask a question. Each gets one page with the answer, the code and the caveats | SAS |
+| [Exports](exports) | The only source of numbers for every chart, page and dashboard | CSV from SAS |
+
+The three answers: [District 17 ZIP codes](requests/request_1_council_district.pdf), [Medicaid stays by hospital](requests/request_2_medicaid_hospitals.pdf) and [is the Bronx getting better?](requests/request_3_bronx_trend.pdf)
+
+## How the numbers were checked
+
+- **Against the state's own totals.** The file of 2,196,737 discharges is 0.06% below the state's facility table. Of 213 hospitals, 126 match within 0.5%. Another 79 have a larger gap with a likely reason, and [8 have a gap I could not explain](exports/qa_hospital_reconciliation.csv).
+- **Against a second build.** I rebuilt the main tables in Python and compared them with SAS. They agree except for rounding, 7 of 23,634 borderline labels, and the county assigned to two ZIPs.
+- **Security roles.** Each of the 8 Power BI region roles [returns exactly the SAS total for its region](powerbi/role_test.csv).
+- **Traps in the source files.** Codes that change between years, a lost leading zero, lengths of stay stored as "120 +" and more are [logged with their fixes](exports/qa_trap_log.csv).
+
+## Methods in brief
+
+- **Observed ÷ expected.** The state publishes both rates. Its expected rate accounts for age, sex, and race and ethnicity.
+- **Funnel limits.** Exact Poisson limits at 95% and 99.8%, then widened for overdispersion (Spiegelhalter's method, factor 5.6).
+- **Age adjustment.** Direct method, `PROC STDRATE`, 2000 US standard population.
+- **Survey estimates.** `PROC SURVEYFREQ` with the survey's strata and weights, checked against the NYC Health Department's reliability rules.
+- **Small numbers.** Counts of 1 to 10 are suppressed. Rates based on fewer than 20 stays are marked unreliable. [Suppression log](exports/qa_suppression_log.csv).
+
+## Limits
+
+- **ZIP stay counts are approximate.** They are rebuilt from published rates and Census population. Added up, they give a state rate 0.9% above the published one.
+- **The seven diagnosis groups are not the official measure.** The official one uses diagnosis codes that the public file leaves out.
+- **Costs are estimates.** They are charges times each hospital's cost ratio, not what anyone paid.
+- **The project describes. It does not explain.** Nothing here shows why a rate is high.
+
+## Run it yourself
+
+1. Open a free [SAS OnDemand for Academics](https://welcome.oda.sas.com/) account and upload `sas/` and `requests/` to a folder named `ny-preventable-stays` in your home folder.
+2. Run `sas/run_all.sas`. It downloads the data and writes the exports and logs. Then run the three programs in `requests/`.
+3. To see the scorecard, open `powerbi/PreventableNY.pbip` in Power BI Desktop and set the `DataFolder` parameter to your `exports` folder, ending with a backslash.
+
+Data sources and the rules taken from them are in [docs/SOURCES.md](docs/SOURCES.md).
+
+---
+
+Independent work on public data. Not a product of, or endorsed by, any government agency.
