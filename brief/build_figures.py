@@ -39,7 +39,7 @@ for _, r in boro.iterrows():
     col = ORANGE if r.oe_ratio > 1.1 else PURPLE if r.oe_ratio < .9 else INK
     ax.plot([r.oe_ratio] * 2, [.07, up[r.borough] - .06], color=col, lw=.9, zorder=2)
     ax.scatter(r.oe_ratio, 0, s=95, color=col, edgecolor="white", linewidth=1.2, zorder=5)
-    ax.text(r.oe_ratio, up[r.borough], f"{r.borough}\n{r.oe_ratio:.2f}", ha="right" if r.borough in ("Brooklyn", "Manhattan") else "center", va="bottom", fontsize=9, weight="bold")
+    ax.text(r.oe_ratio + (.018 if r.borough == "Manhattan" else 0), up[r.borough], f"{r.borough}\n{r.oe_ratio:.2f}", ha={"Brooklyn": "right", "Manhattan": "left"}.get(r.borough, "center"), va="bottom", fontsize=9, weight="bold")
 for n in (c.iloc[0], c.iloc[-1]):
     ax.text(n.oe_ratio, -.2, f"{n.county}\n{n.oe_ratio:.2f}", ha="center", va="top", fontsize=8, color=MUTE)
 ax.axvline(1, color=INK, lw=1, zorder=1); ax.text(1.005, -.93, "as expected", fontsize=8, color=MUTE, va="bottom")
@@ -62,7 +62,7 @@ for _, r in comp.iterrows():
     shade[r.zip] = NODATA if r.reliability in ("Suppressed", "Unreliable", "Not tested") else next(q for a, b, q in BINS if a <= r.oe_ratio < b)
 Z = list(patches("cb_2020_us_zcta520_500k", "ZCTA5CE20", lambda r: r["ZCTA5CE20"] in shade))
 C = list(patches("cb_2020_us_county_500k", "GEOID", lambda r: r["STATEFP"] == "36"))
-fig, ax = plt.subplots(figsize=(7.1, 4.55))
+fig, ax = plt.subplots(figsize=(7.1, 4.2))
 ins = ax.inset_axes([.675, .40, .325, .55])
 for A in (ax, ins):
     A.add_collection(PatchCollection([PathPatch(p) for _, p in C], facecolor=NODATA, edgecolor="none", zorder=1))
@@ -72,13 +72,13 @@ for A in (ax, ins):
 ax.set_xlim(-80.0, -69.5); ax.set_ylim(40.45, 45.05); ax.set_aspect(1 / math.cos(math.radians(42.7)))
 ins.set_xlim(-74.27, -73.69); ins.set_ylim(40.49, 40.92); ins.set_aspect(1 / math.cos(math.radians(40.7))); ins.set_facecolor("white")
 [s.set_visible(True) or s.set_color("#8A8A8A") for s in ins.spines.values()]; ins.set_title("New York City", fontsize=8.5, loc="left", pad=3)
-ax.legend(handles=[Patch(facecolor=q, edgecolor="#999", linewidth=.4, label=l) for (_, _, q), l in zip(BINS[::-1], LAB[::-1])] + [Patch(facecolor=NODATA, edgecolor="#999", linewidth=.4, label="Fewer than 20 stays or no data")],
-          title="Observed ÷ expected", loc="upper left", bbox_to_anchor=(0, 1.0), frameon=False, fontsize=8, title_fontsize=8.5, alignment="left", labelspacing=.3)
+ax.legend(handles=[Patch(facecolor=q, edgecolor="#999", linewidth=.4, label=l) for (_, _, q), l in zip(BINS[::-1], LAB[::-1])] + [Patch(facecolor=NODATA, edgecolor="#999", linewidth=.4, label="Under 20 stays, no data")],
+          title="Observed ÷ expected", loc="upper left", bbox_to_anchor=(0, 1.0), frameon=False, fontsize=7.5, title_fontsize=8, alignment="left", labelspacing=.2)
 save(fig, "fig2_map")
 
 # 3. Funnel, exact and widened limits
 t = comp[comp.funnel_ratio.notna() & (comp.approx_exp >= 5)].copy(); phi = t.phi.iloc[0]
-fig, ax = plt.subplots(figsize=(7.1, 3.3)); e = np.geomspace(5, 1500, 300)
+fig, ax = plt.subplots(figsize=(7.1, 2.95)); e = np.geomspace(5, 1500, 300)
 from statistics import NormalDist
 for z, ls in ((3.0902, "-"), (1.96, (0, (4, 3)))):
     hi = (1 + z * math.sqrt(phi) / (2 * np.sqrt(e))) ** 2; lo = np.clip(1 - z * math.sqrt(phi) / (2 * np.sqrt(e)), 0, None) ** 2
@@ -108,7 +108,7 @@ ax.grid(axis="y", color=GRID, lw=.6); ax.set_ylabel("Stays per 100,000 adults")
 save(fig, "fig4_trend")
 
 # 5. Age-adjusted rates by area
-a = area.sort_values("adj_rate"); fig, ax = plt.subplots(figsize=(7.1, 2.75)); y = np.arange(len(a)); city = {"Bronx", "Brooklyn", "Manhattan", "Queens", "Staten Island"}
+a = area.sort_values("adj_rate"); fig, ax = plt.subplots(figsize=(7.1, 2.3)); y = np.arange(len(a)); city = {"Bronx", "Brooklyn", "Manhattan", "Queens", "Staten Island"}
 col = [PURPLE if n in city else "#8A8A8A" for n in a.area]
 ax.hlines(y, a.adj_lo, a.adj_hi, color=col, lw=2); ax.scatter(a.adj_rate, y, color=col, s=34, edgecolor="white", lw=.8, zorder=3)
 for i, r in enumerate(a.itertuples()): ax.text(r.adj_hi + 14, i, f"{r.adj_rate:,.0f}", va="center", fontsize=8)

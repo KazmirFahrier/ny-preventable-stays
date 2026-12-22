@@ -24,9 +24,9 @@ fig = lambda f, alt: f'<img src="figures/{f}" alt="{alt}">'
 html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Preventable NY data brief</title><style>
 @page{{size:Letter;margin:0}}*{{box-sizing:border-box}}body{{margin:0;font:10.4pt/1.47 Arial,Helvetica,sans-serif;color:#222}}
 section{{width:8.5in;height:11in;padding:.62in .7in .5in;position:relative;page-break-after:always;overflow:hidden}}section:last-child{{page-break-after:auto}}
-h1{{font-size:25pt;line-height:1.14;margin:.05in 0 .13in;letter-spacing:-.3px}}h2{{font-size:14.5pt;line-height:1.22;margin:0 0 .07in}}h2.s{{margin-top:.2in}}h3{{font-size:10.6pt;margin:.12in 0 .02in}}
+h1{{font-size:25pt;line-height:1.14;margin:.05in 0 .13in;letter-spacing:-.3px}}h2{{font-size:14.5pt;line-height:1.22;margin:0 0 .07in}}h2.s{{margin-top:.15in}}h3{{font-size:10.6pt;margin:.12in 0 .02in}}
 p{{margin:0 0 .09in}}.k{{color:#666;font-size:9.6pt}}img{{width:100%;display:block;margin:.06in 0 .03in}}.c{{font-size:8.4pt;color:#666;line-height:1.38}}
-table{{border-collapse:collapse;width:100%;font-size:9.3pt;margin:.05in 0 .07in}}th,td{{padding:3.6px 6px;border-bottom:1px solid #e4e4e4;text-align:right}}th:first-child{{text-align:left;font-weight:normal}}thead th{{color:#666;font-size:8.5pt;font-weight:normal;vertical-align:bottom}}
+table{{border-collapse:collapse;width:100%;font-size:9.3pt;margin:.05in 0 .07in}}th,td{{padding:2.5px 6px;border-bottom:1px solid #e4e4e4;text-align:right}}th:first-child{{text-align:left;font-weight:normal}}thead th{{color:#666;font-size:8.5pt;font-weight:normal;vertical-align:bottom}}
 i{{font-style:normal;color:#777;font-size:8.2pt;margin-left:3px}}tr.t th,tr.t td{{font-weight:bold;border-bottom:0}}ul{{margin:.04in 0 .1in;padding-left:.2in}}li{{margin-bottom:.045in}}
 footer{{position:absolute;left:.7in;right:.7in;bottom:.36in;font-size:7.9pt;color:#777;display:flex;justify-content:space-between}}.m{{font-size:9.6pt;line-height:1.42}}</style></head><body>
 <section><div class=k>Preventable NY, a data brief. Adults, New York State, 2023 and 2024</div>
@@ -45,17 +45,17 @@ footer{{position:absolute;left:.7in;right:.7in;bottom:.36in;font-size:7.9pt;colo
 <p>The map shows each ZIP's observed stays divided by its expected stays in 2023. ZIPs with fewer than 20 stays are left grey, because a few stays more or fewer would change their color.</p>
 {fig('fig2_map.png','Map of New York ZIP codes by observed divided by expected stays, with a New York City inset. Most Bronx ZIPs are at 1.5 or more.')}
 <h2 class=s>{wide_hi} ZIPs stand out even after a strict test</h2>
-<p>Small places swing widely by chance. A funnel plot shows how far a ratio can stray before it is worth attention. Chance alone would flag {exact_hi} ZIPs as high. ZIPs also differ in ways chance does not cover, so the limits were widened. {wide_hi} ZIPs remain, and {bx_hi} of them are among the Bronx's {bx_n} ZIPs.</p>
+<p>Small places swing widely by chance. A funnel plot shows how far a ratio can stray before it is worth attention. Limits that allow only for chance flag {exact_hi} ZIPs as high. ZIPs also differ in ways chance does not cover, so the limits were widened. {wide_hi} ZIPs remain, and {bx_hi} of them are among the Bronx's {bx_n} ZIPs.</p>
 {fig('fig3_funnel.svg','Funnel plot of ZIP ratios against expected stays with widened 95 and 99.8 percent limits. 35 ZIPs are above the upper limit.')}
 <p class=c>Stay counts are approximate: published rate times Census adult population. ZIPs with 1 to 10 stays, or fewer than 5 expected, are not drawn. ZIP 14203 in Buffalo has about {n(z['pop']['14203'])} adults and about {n(z.approx_obs['14203'])} stays; read it with care.</p>{foot(2)}</section>
-<section><h2>Within the city, the borough gaps do not line up neatly with having a doctor</h2>
+<section><h2>Within the city, the borough gaps do not simply follow access to a doctor</h2>
 <p>The Bronx has the highest ratio and the lowest share of adults with a personal doctor. Staten Island has the second-highest ratio and the highest share with a doctor. Five boroughs are too few to test a link, and these figures are context, not a cause.</p>
 <table><thead><tr><th>Borough</th><th>Stays per 100,000<br>adults, 2023</th><th>Expected<br>rate</th><th>Observed ÷<br>expected</th><th>Has a personal doctor,<br>2022 (95% interval)</th><th>Has health insurance,<br>2022 (95% interval)</th></tr></thead><tbody>{rows}</tbody></table>
 <p class=c>Doctor and insurance figures are the NYC Health Department's published Community Health Survey estimates. In the 2020 public survey file, {sv.pct[(care,lo200)]:.0f}% of adults with income under 200% of the poverty level went without medical care they needed, against {sv.pct[(care,hi400)]:.0f}% of those at 400% or more.</p>
-<h2 class=s>With age taken into account, the Bronx rate was {area.adj_rate['Bronx']/area.adj_rate.drop('Bronx').max():.1f} times the next-highest area</h2>
+<h2 class=s>With age taken into account, the Bronx is {area.adj_rate['Bronx']/area.adj_rate.drop('Bronx').max():.1f} times the next-highest area</h2>
 {fig('fig5_area_rates.svg','Dot plot of age-adjusted 2024 stays per 100,000 adults in 12 areas. The Bronx is highest at about 1,778.')}
 <p class=c>Seven diagnosis groups from 2024 hospital records, by the patient's 3-digit ZIP. This approximates preventable stays; it is not the official measure.</p>
-<h2 class=s>These stays cost hospitals about {usd(allc.sum_cost/1e9)[:-0] if False else f'${allc.sum_cost/1e9:.1f} billion'} in 2024</h2>
+<h2 class=s>These stays cost hospitals about ${allc.sum_cost/1e9:.1f} billion in 2024</h2>
 <table><thead><tr><th>Diagnosis group, adults, 2024</th><th>Stays</th><th>Median days</th><th>Median cost</th><th>Medicaid first payer</th></tr></thead><tbody>{crow}</tbody></table>
 <p class=c>Cost is the state's estimate: charges times each hospital's cost ratio. It is not what anyone paid.</p>{foot(3)}</section>
 <section class=m><h2>How to read these numbers</h2>
@@ -74,6 +74,6 @@ footer{{position:absolute;left:.7in;right:.7in;bottom:.36in;font-size:7.9pt;colo
 <li><b>Diagnosis groups are not the official measure.</b> The official one uses diagnosis codes the public file leaves out. {n(np_.stays.sum())} stays from out of state or with no ZIP are not in the area rates.</li>
 <li><b>The brief describes; it does not explain.</b> It says where rates are high, not why.</li></ul>
 <h3>Sources</h3>
-<p class=c>Health Data NY: Adult Prevention Quality Indicators by ZIP code (5q8c-d6xq) and by county (iqp6-vdi4), SPARCS de-identified inpatient discharges 2024 (sf4k-39ay), inpatient discharges by facility (ivw2-k53g). U.S. Census Bureau: American Community Survey 2020-2024, 2020 ZIP area files. NYC Health Department: Community Health Survey 2020 public use file, Environment and Health Data Portal. Read December 21, 2026. Analysis in SAS; code, logs and every table behind this brief are in the project repository.</p>
+<p class=c>Health Data NY: Adult Prevention Quality Indicators by ZIP code (5q8c-d6xq) and by county (iqp6-vdi4), SPARCS de-identified inpatient discharges 2024 (sf4k-39ay), inpatient discharges by facility (ivw2-k53g). U.S. Census Bureau: American Community Survey 2020-2024, 2020 ZIP area files. NYC Health Department: Community Health Survey 2020 public use file, Environment and Health Data Portal. Downloaded December 21, 2026. Analysis in SAS; code, logs and every table behind this brief are in the project repository.</p>
 {foot(4)}</section></body></html>"""
 (HERE / "brief.html").write_text(html); print("brief.html written")
