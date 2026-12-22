@@ -23,11 +23,11 @@
                       "Entity": "Metrics"
                     }
                   },
-                  "Property": "Gap, all stays"
+                  "Property": "Gap, stays with a hospital ID"
                 }
               },
-              "queryRef": "Metrics.Gap, all stays",
-              "nativeQueryRef": "Gap, all stays"
+              "queryRef": "Metrics.Gap, stays with a hospital ID",
+              "nativeQueryRef": "Gap, stays with a hospital ID"
             }
           ]
         }
@@ -93,7 +93,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Gap, all stays'"
+                  "Value": "'Gap, stays with a hospital ID'"
                 }
               }
             },

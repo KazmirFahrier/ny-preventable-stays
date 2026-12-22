@@ -148,7 +148,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Heart failure is the largest group'"
+                  "Value": "'Stays by diagnosis group'"
                 }
               }
             },

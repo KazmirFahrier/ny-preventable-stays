@@ -129,13 +129,13 @@ table 'Metrics'
 		lineageTag: 7e28a200-c16b-5501-822a-00b6162eed1c
 
 	/// Rows with a hospital ID against the state facility table.
-	measure 'Gap, all stays' =
+	measure 'Gap, stays with a hospital ID' =
 			VAR gap = SUM('QA reconciliation'[Gap])
 			RETURN
 				DIVIDE(gap, SUM('QA reconciliation'[State total]))
 		formatString: 0.00%;-0.00%;0.00%
 		displayFolder: Quality
-		lineageTag: 794ef158-86a2-5b81-a884-f1875dc61916
+		lineageTag: 6fab1204-d522-57e8-bb48-6718db9caca6
 
 	column 'x'
 		dataType: string

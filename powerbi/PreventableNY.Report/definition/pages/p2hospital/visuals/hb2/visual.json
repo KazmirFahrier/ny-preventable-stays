@@ -141,7 +141,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Medicaid share is highest for asthma and diabetes'"
+                  "Value": "'Medicaid share by diagnosis group'"
                 }
               }
             },

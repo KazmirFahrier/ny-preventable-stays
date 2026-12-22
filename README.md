@@ -23,7 +23,7 @@ Start with the [four-page data brief](brief/preventable_ny_brief.pdf).
 | [Data brief](brief/preventable_ny_brief.pdf) | Four pages: findings, map, boroughs, methods | SAS results, Python charts |
 | [Analysis programs](sas) | Import, checks, rates, age adjustment, survey estimates, suppression, exports | SAS |
 | [Run logs](logs) | The saved log of every program, with no errors or warnings | SAS |
-| [Scorecard](powerbi) | Counties, hospitals with drill-through, data quality, one security role per region | Power BI |
+| [Scorecard](powerbi/preventable_ny_scorecard.pdf) ([project files](powerbi)) | Counties, hospitals with drill-through, data quality, one security role per region | Power BI |
 | [Request workbook](excel/preventable_ny_requests.xlsx) | Pick a borough, county or ZIP and get a ready answer and a one-page profile. Pivot tables with slicers; refreshes from the SAS files | Excel, Power Query |
 | [Three data requests](requests) | A council office, a program manager and a press officer each ask a question. Each gets one page with the answer, the code and the caveats | SAS |
 | [Exports](exports) | The only source of numbers for every chart, page and dashboard | CSV from SAS |
