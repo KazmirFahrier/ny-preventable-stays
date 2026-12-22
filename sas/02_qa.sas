@@ -17,7 +17,7 @@ proc means data=lib.sparcs_2024 n nmiss min p1 p50 p99 max; var los total_charge
 
 /* --- Count each trap before fixing it ------------------------------- */
 proc sql;
-  create table lib.trap_log (trap char(70), rows num, fix char(160));
+  create table lib.trap_log (trap char(110), rows num, fix char(160));
   insert into lib.trap_log
     select 'ZIP 06390 stored as 6390 (leading zero lost), 2013-2015', count(*),
            'Padded to five digits' from lib.pqi_zip_raw where zip='6390';

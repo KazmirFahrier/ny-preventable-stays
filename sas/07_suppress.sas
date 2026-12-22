@@ -16,12 +16,13 @@ proc sql;
 quit;
 
 %macro suppress(in, out, count=, vars=, id=);
-  data lib.&out work._log(keep=table_name cell rule);
+  data lib.&out(drop=table_name cell rule) work._log(keep=table_name cell rule);
     set lib.&in;
     length suppressed 3 reliability $12 table_name $32 cell $200 rule $40;
     table_name="&out"; cell=catx(' | ', of &id); rule="Count of 1 to &mincell";
     suppressed=(1<=&count<=&mincell);
     if suppressed then reliability='Suppressed';
+    else if &count=. then reliability='Not tested';
     else if &count<&minrate then reliability='Unreliable';
     else reliability='OK';
     if suppressed then do;
@@ -29,7 +30,6 @@ quit;
       call missing(&count %if %length(&vars) %then %do; %local i; %do i=1 %to %sysfunc(countw(&vars)); , %scan(&vars,&i) %end; %end;);
     end;
     output lib.&out;
-    drop table_name cell rule;
   run;
   proc append base=lib.suppression_log data=work._log force; run;
 %mend;
@@ -42,20 +42,21 @@ quit;
 %suppress(area_rates,            x_area_rates,       count=stays, vars=crude_rate adj_rate adj_lo adj_hi, id=area)
 
 /* A hospital can pass on total stays while its Medicaid count is 1 to 10 */
-data lib.x_hospital work._log2(keep=table_name cell rule);
+data lib.x_hospital(drop=table_name cell rule) work._log2(keep=table_name cell rule);
   set lib.x_hospital;
   length table_name $32 cell $200 rule $40;
   if 1<=medicaid_stays<=&mincell then do;
     table_name='x_hospital'; cell=catx(' | ',facility_name,'Medicaid stays'); rule="Count of 1 to &mincell";
     output work._log2; call missing(medicaid_stays, medicaid_share);
   end;
-  output lib.x_hospital; drop table_name cell rule;
+  output lib.x_hospital;
 run;
 proc append base=lib.suppression_log data=work._log2 force; run;
 
 /* ZIP funnel: rebuilt counts of 1 to 10 are blanked. The published rate and ratio
    stay, because the state itself releases them, and they carry the flag.       */
-%suppress(zip_funnel, x_zip_funnel, count=approx_obs, vars=, id=zip pqi)
+%suppress(zip_funnel, x_zip_funnel, count=approx_obs, vars=funnel_ratio, id=zip pqi)
+%suppress(top10,      x_top10,      count=approx_obs, vars=funnel_ratio, id=zip pqi)
 
 title "Suppressed cells by table";
 proc freq data=lib.suppression_log; tables table_name*rule / norow nocol nopercent; run;

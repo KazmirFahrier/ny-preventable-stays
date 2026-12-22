@@ -13,6 +13,7 @@ options dlcreatedir nofmterr validvarname=v7 msglevel=i compress=yes mergenoby=w
 libname lib   "&root/data";
 libname chs   "&root/raw";
 filename raw  "&root/raw";
+%global out mincell minrate ratio_year drgs;   /* global, so every step sees them */
 %let out=&root/exports;
 libname mk1 "&root/exports"; libname mk1 clear;
 libname mk2 "&root/raw";     libname mk2 clear;

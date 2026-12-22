@@ -1,0 +1,376 @@
+NOTE: %INCLUDE (level 2) file /home/uXXXXXXXX/ny-preventable-stays/sas/request_3_bronx_trend.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/request_3_bronx_trend.sas.
+2938      +/*---------------------------------------------------------------------------
+2939      +  Request 3   Press officer: is the Bronx getting better?
+2940      +  Run after sas/run_all.sas.
+167                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+2941      +
+2942      +  The state recalculates rates with new AHRQ software in most years. A change
+2943      +  is computed only between years that share one software version.
+2944      +---------------------------------------------------------------------------*/
+2945      +%include "&root/sas/00_setup.sas";
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/00_setup.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/00_setup.sas.
+2946      +/*---------------------------------------------------------------------------
+2947      +  00_setup.sas   Folders, options, formats and shared macros
+2948      +  Project: Preventable NY. Independent work on public data; not a product of
+2949      +  any government agency.
+2950      +---------------------------------------------------------------------------*/
+2951      +%macro set_root;
+2952      +  %global root;
+2953      +  %if %superq(root)= %then %let root=%sysget(HOME)/ny-preventable-stays;
+2954      +%mend;
+2955      +%set_root
+2956      +
+2957      +options dlcreatedir nofmterr validvarname=v7 msglevel=i compress=yes mergenoby=warn;
+2958      +libname lib   "&root/data";
+NOTE: Libref LIB was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/data
+2959      +libname chs   "&root/raw";
+NOTE: Libref CHS was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/raw
+2960      +filename raw  "&root/raw";
+2961      +%global out mincell minrate ratio_year drgs;   /* global, so every step sees them */
+2962      +%let out=&root/exports;
+2963      +libname mk1 "&root/exports";
+NOTE: Libref MK1 was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/exports
+2963     !+                             libname mk1 clear;
+NOTE: Libref MK1 has been deassigned.
+2964      +libname mk2 "&root/raw";
+NOTE: Libref MK2 refers to the same physical library as CHS.
+NOTE: Libref MK2 was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/raw
+2964     !+                             libname mk2 clear;
+NOTE: Libref MK2 has been deassigned.
+2965      +
+2966      +/* Reporting rules, stated once and used everywhere.
+2967      +   MINCELL : counts of 1 to 10 are suppressed (CMS cell-size policy, which the
+2968      +             SPARCS Mandatory Publication Guidelines, Aug 2025, tell users to follow)
+2969      +   MINRATE : rates resting on fewer than 20 events are marked unreliable
+2970      +             (NYSDOH "Rates Based on Small Numbers"; RSE is about 22% at 20)      */
+2971      +%let mincell=10;
+2972      +%let minrate=20;
+2973      +%let ratio_year=2023;
+2974      +%let drgs='139','140','141','194','199','420','463';
+2975      +
+2976      +proc format;
+2977      +  /* county of residence or hospital -> state Health Service Area */
+2978      +  value $region
+2979      +    'Bronx','Kings','New York','Queens','Richmond'                       ='New York City'
+168                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+2980      +    'Nassau','Suffolk'                                                   ='Long Island'
+2981      +    'Dutchess','Orange','Putnam','Rockland','Sullivan','Ulster',
+2982      +    'Westchester'                                                        ='Hudson Valley'
+2983      +    'Albany','Clinton','Columbia','Delaware','Essex','Franklin','Fulton',
+2984      +    'Greene','Hamilton','Montgomery','Otsego','Rensselaer','Saratoga',
+2985      +    'Schenectady','Schoharie','Warren','Washington'                      ='Capital/Adirondacks'
+2986      +    'Cayuga','Cortland','Herkimer','Jefferson','Lewis','Madison','Oneida',
+2987      +    'Onondaga','Oswego','St Lawrence','Tompkins'                         ='Central NY'
+2988      +    'Chemung','Livingston','Monroe','Ontario','Schuyler','Seneca',
+2989      +    'Steuben','Wayne','Yates'                                            ='Finger Lakes'
+2990      +    'Broome','Chenango','Tioga'                                          ='Southern Tier'
+2991      +    'Allegany','Cattaraugus','Chautauqua','Erie','Genesee','Niagara',
+2992      +    'Orleans','Wyoming'                                                  ='Western NY'
+2993      +    other                                                                ='Unassigned';
+NOTE: Format $REGION is already on the library WORK.FORMATS.
+NOTE: Format $REGION has been output.
+2994      +  value $borough
+2995      +    'Bronx'='Bronx' 'Kings'='Brooklyn' 'New York'='Manhattan'
+2996      +    'Queens'='Queens' 'Richmond'='Staten Island' other=' ';
+NOTE: Format $BOROUGH is already on the library WORK.FORMATS.
+NOTE: Format $BOROUGH has been output.
+2997      +  value $pqiname
+2998      +    'PQI_01'='Diabetes, short-term complications'
+2999      +    'PQI_03'='Diabetes, long-term complications'
+3000      +    'PQI_05'='COPD or asthma, age 40+'
+3001      +    'PQI_07'='Hypertension'
+3002      +    'PQI_08'='Heart failure'
+3003      +    'PQI_10'='Dehydration (retired 2018)'
+3004      +    'PQI_11'='Bacterial pneumonia'
+3005      +    'PQI_12'='Urinary tract infection'
+3006      +    'PQI_13'='Angina without procedure (retired 2015)'
+3007      +    'PQI_14'='Uncontrolled diabetes'
+3008      +    'PQI_15'='Asthma, age 18-39'
+3009      +    'PQI_16'='Lower-extremity amputation, diabetes'
+3010      +    'PQI_90'='Overall composite'
+3011      +    'PQI_91'='Acute composite'
+3012      +    'PQI_92'='Chronic composite'
+3013      +    'PQI_S01'='All diabetes composite'
+3014      +    'PQI_S02'='All circulatory composite'
+3015      +    'PQI_S03'='All respiratory composite';
+NOTE: Format $PQINAME is already on the library WORK.FORMATS.
+NOTE: Format $PQINAME has been output.
+3016      +  value $drggrp
+3017      +    '139'='Pneumonia' '140'='COPD' '141'='Asthma' '194'='Heart failure'
+3018      +    '199'='Hypertension' '420'='Diabetes' '463'='Kidney and urinary tract infection';
+NOTE: Format $DRGGRP is already on the library WORK.FORMATS.
+NOTE: Format $DRGGRP has been output.
+3019      +  value $payer
+3020      +    'Medicare'='Medicare' 'Medicaid'='Medicaid'
+3021      +    'Private Health Insurance','Blue Cross/Blue Shield',
+3022      +    'Managed Care, Unspecified'='Commercial'
+3023      +    'Self-Pay'='Self-pay' ' '='Unknown' other='Other';
+NOTE: Format $PAYER is already on the library WORK.FORMATS.
+NOTE: Format $PAYER has been output.
+3024      +  value fstatus
+3025      +    1='Above the 99.8% limit' 2='Above the 95% limit' 3='Within the limits'
+3026      +    4='Below the 95% limit'   5='Below the 99.8% limit' 9='Not tested';
+NOTE: Format FSTATUS is already on the library WORK.FORMATS.
+169                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+NOTE: Format FSTATUS has been output.
+3027      +run;
+
+NOTE: PROCEDURE FORMAT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              128.87k
+      OS Memory           33200.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1181  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+3028      +
+3029      +/* CSV export with a row count written to the log */
+3030      +%macro to_csv(data, file);
+3031      +  proc export data=&data outfile="&out/&file..csv" dbms=csv replace; run;
+3032      +%mend;
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.
+3033      +proc sql;
+3034      +  create table work.b as
+3035      +  select b.year, v.version, b.observed as bronx, b.expected as bronx_expected, b.oe_ratio as bronx_oe, s.observed as
+3035     !+state
+3036      +  from lib.pqi_county b
+3037      +  inner join lib.pqi_county s on s.county='Statewide' and s.pqi=b.pqi and s.year=b.year
+3038      +  inner join lib.version_by_year v on v.year=b.year
+3039      +  where b.county='Bronx' and b.pqi='PQI_90' order by b.year;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set WORK.B increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table WORK.B created, with 15 rows and 6 columns.
+
+3040      +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              9163.51k
+      OS Memory           39612.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1182  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     485
+      Page Swaps                        0
+      Voluntary Context Switches        29
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           536
+      
+
+170                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+3041      +data work.r3; set work.b;
+3042      +  length same_version_as_prior_year $3;
+3043      +  pb=lag(bronx); ps=lag(state); pv=lag(version); po=lag(bronx_oe);
+3044      +  if _n_>1 and version=pv then do;
+3045      +    same_version_as_prior_year='Yes';
+3046      +    bronx_change_pct=round(100*(bronx/pb-1),.1);
+3047      +    state_change_pct=round(100*(state/ps-1),.1);
+3048      +    oe_change=round(bronx_oe-po,.01);
+3049      +  end;
+3050      +  else same_version_as_prior_year='No';
+3051      +  bronx_to_state=round(bronx/state,.01);
+3052      +  bronx_oe=round(bronx_oe,.01);
+3053      +  drop pb ps pv po;
+3054      +run;
+
+NOTE: There were 15 observations read from the data set WORK.B.
+NOTE: The data set WORK.R3 has 15 observations and 11 variables.
+NOTE: Compressing data set WORK.R3 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1086.09k
+      OS Memory           33720.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1183  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     112
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+3055      +title "Bronx preventable stays per 100,000 adults, with changes only inside one software version";
+3056      +proc print data=work.r3 noobs; run;
+
+NOTE: There were 15 observations read from the data set WORK.R3.
+NOTE: The PROCEDURE PRINT printed page 367.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              724.96k
+      OS Memory           33460.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1184  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+171                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+3057      +proc export data=work.r3 outfile="&root/exports/request_3_bronx_trend.csv" dbms=csv replace;
+3057     !+                                                                                             run;
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+3058        /**********************************************************************
+3059        *   PRODUCT:   SAS
+3060        *   VERSION:   9.4
+3061        *   CREATOR:   External File Interface
+3062        *   DATE:      22DEC26
+3063        *   DESC:      Generated SAS Datastep Code
+3064        *   TEMPLATE SOURCE:  (None Specified.)
+3065        ***********************************************************************/
+3066           data _null_;
+3067           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+3068           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+3069           file '/home/uXXXXXXXX/ny-preventable-stays/exports/request_3_bronx_trend.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+3070           if _n_ = 1 then        /* write column names or labels */
+3071            do;
+3072              put
+3073                 "year"
+3074              ','
+3075                 "version"
+3076              ','
+3077                 "bronx"
+3078              ','
+3079                 "bronx_expected"
+3080              ','
+3081                 "bronx_oe"
+3082              ','
+3083                 "state"
+3084              ','
+3085                 "same_version_as_prior_year"
+3086              ','
+3087                 "bronx_change_pct"
+3088              ','
+3089                 "state_change_pct"
+3090              ','
+3091                 "oe_change"
+3092              ','
+3093                 "bronx_to_state"
+3094              ;
+3095            end;
+3096          set  WORK.R3   end=EFIEOD;
+3097              format year best12. ;
+3098              format version $8. ;
+3099              format bronx best12. ;
+3100              format bronx_expected best12. ;
+3101              format bronx_oe best12. ;
+3102              format state best12. ;
+3103              format same_version_as_prior_year $3. ;
+3104              format bronx_change_pct best12. ;
+3105              format state_change_pct best12. ;
+3106              format oe_change best12. ;
+3107              format bronx_to_state best12. ;
+3108            do;
+3109              EFIOUT + 1;
+3110              put year @;
+172                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+3111              put version $ @;
+3112              put bronx @;
+3113              put bronx_expected @;
+3114              put bronx_oe @;
+3115              put state @;
+3116              put same_version_as_prior_year $ @;
+3117              put bronx_change_pct @;
+3118              put state_change_pct @;
+3119              put oe_change @;
+3120              put bronx_to_state ;
+3121              ;
+3122            end;
+3123           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+3124           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+3125           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/request_3_bronx_trend.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/request_3_bronx_trend.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:52
+
+NOTE: 16 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/request_3_bronx_trend.csv'.
+      The minimum record length was 47.
+      The maximum record length was 134.
+NOTE: There were 15 observations read from the data set WORK.R3.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9225.62k
+      OS Memory           37416.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1185  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+15 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/request_3_bronx_trend.csv from WORK.R3.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/request_3_bronx_trend.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9225.62k
+      OS Memory           37676.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1185  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     753
+      Page Swaps                        0
+173                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+      Voluntary Context Switches        47
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           48
+      
+
+3126      +title;
+NOTE: %INCLUDE (level 2) ending.
+NOTE: %INCLUDE (level 1) resuming.

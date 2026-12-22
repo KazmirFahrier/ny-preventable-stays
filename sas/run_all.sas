@@ -2,7 +2,7 @@
    %let fetch=0; before running reuses raw files already downloaded.          */
 %global root;
 %let root=%sysget(HOME)/ny-preventable-stays;
-options dlcreatedir; libname mk "&root/logs"; libname mk clear;
+options dlcreatedir; ods listing; ods noproctitle; libname mk "&root/logs"; libname mk clear;
 %macro step(p);
   proc printto log="&root/logs/&p..log" print="&root/logs/&p..lst" new; run;
   %include "&root/sas/&p..sas" / source2;
@@ -13,9 +13,9 @@ options dlcreatedir; libname mk "&root/logs"; libname mk clear;
 
 /* Scan the logs: any ERROR or WARNING is listed here */
 data work.scan;
-  length step $20 line $250;
-  infile "&root/logs/*.log" filename=fn truncover lrecl=400; length fn $300;
-  input line $char250.; step=scan(fn,-2,'/.');
+  length step $32 line $120 fn $300;
+  infile "&root/logs/*.log" filename=fn truncover lrecl=400;
+  input line $char120.; step=scan(fn,-2,'/.');
   if line=:'ERROR' or line=:'WARNING' or index(line,'uninitialized') or index(line,'MERGE statement has more') or index(line,'Invalid data');
 run;
 title "Log scan: errors, warnings and suspicious notes"; proc print data=work.scan; run;

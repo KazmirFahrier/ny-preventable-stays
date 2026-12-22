@@ -1,0 +1,459 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              372.39k
+      OS Memory           32944.00k
+      Timestamp           12/22/2026 03:58:51 AM
+      Step Count                        1164  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     16
+      Page Swaps                        0
+      Voluntary Context Switches        10
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+153                                                        The SAS System                      Monday, December 21, 2026 10:58:51 PM
+
+NOTE: %INCLUDE (level 2) file /home/uXXXXXXXX/ny-preventable-stays/sas/request_1_council_district.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/request_1_council_district.sas.
+2541      +/*---------------------------------------------------------------------------
+2542      +  Request 1   Council office: preventable-stay rates for the district's ZIPs,
+2543      +              last five years
+2544      +  Run after sas/run_all.sas. DISTRICT can be changed to any of the 51.
+2545      +
+2546      +  A ZIP belongs to the district when at least 10% of the ZIP's homes are in it
+2547      +  (City Planning PLUTO tax lots, residential units). The share is printed,
+2548      +  because a ZIP rate describes the whole ZIP, not only the district's part.
+2549      +---------------------------------------------------------------------------*/
+2550      +%include "&root/sas/00_setup.sas";
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/00_setup.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/00_setup.sas.
+2551      +/*---------------------------------------------------------------------------
+2552      +  00_setup.sas   Folders, options, formats and shared macros
+2553      +  Project: Preventable NY. Independent work on public data; not a product of
+2554      +  any government agency.
+2555      +---------------------------------------------------------------------------*/
+2556      +%macro set_root;
+2557      +  %global root;
+2558      +  %if %superq(root)= %then %let root=%sysget(HOME)/ny-preventable-stays;
+2559      +%mend;
+2560      +%set_root
+2561      +
+2562      +options dlcreatedir nofmterr validvarname=v7 msglevel=i compress=yes mergenoby=warn;
+2563      +libname lib   "&root/data";
+NOTE: Libref LIB was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/data
+2564      +libname chs   "&root/raw";
+NOTE: Libref CHS was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/raw
+2565      +filename raw  "&root/raw";
+2566      +%global out mincell minrate ratio_year drgs;   /* global, so every step sees them */
+2567      +%let out=&root/exports;
+2568      +libname mk1 "&root/exports";
+NOTE: Libref MK1 was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/exports
+2568     !+                             libname mk1 clear;
+NOTE: Libref MK1 has been deassigned.
+2569      +libname mk2 "&root/raw";
+NOTE: Libref MK2 refers to the same physical library as CHS.
+NOTE: Libref MK2 was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/raw
+2569     !+                             libname mk2 clear;
+NOTE: Libref MK2 has been deassigned.
+2570      +
+2571      +/* Reporting rules, stated once and used everywhere.
+2572      +   MINCELL : counts of 1 to 10 are suppressed (CMS cell-size policy, which the
+2573      +             SPARCS Mandatory Publication Guidelines, Aug 2025, tell users to follow)
+2574      +   MINRATE : rates resting on fewer than 20 events are marked unreliable
+2575      +             (NYSDOH "Rates Based on Small Numbers"; RSE is about 22% at 20)      */
+2576      +%let mincell=10;
+2577      +%let minrate=20;
+154                                                        The SAS System                      Monday, December 21, 2026 10:58:51 PM
+
+2578      +%let ratio_year=2023;
+2579      +%let drgs='139','140','141','194','199','420','463';
+2580      +
+2581      +proc format;
+2582      +  /* county of residence or hospital -> state Health Service Area */
+2583      +  value $region
+2584      +    'Bronx','Kings','New York','Queens','Richmond'                       ='New York City'
+2585      +    'Nassau','Suffolk'                                                   ='Long Island'
+2586      +    'Dutchess','Orange','Putnam','Rockland','Sullivan','Ulster',
+2587      +    'Westchester'                                                        ='Hudson Valley'
+2588      +    'Albany','Clinton','Columbia','Delaware','Essex','Franklin','Fulton',
+2589      +    'Greene','Hamilton','Montgomery','Otsego','Rensselaer','Saratoga',
+2590      +    'Schenectady','Schoharie','Warren','Washington'                      ='Capital/Adirondacks'
+2591      +    'Cayuga','Cortland','Herkimer','Jefferson','Lewis','Madison','Oneida',
+2592      +    'Onondaga','Oswego','St Lawrence','Tompkins'                         ='Central NY'
+2593      +    'Chemung','Livingston','Monroe','Ontario','Schuyler','Seneca',
+2594      +    'Steuben','Wayne','Yates'                                            ='Finger Lakes'
+2595      +    'Broome','Chenango','Tioga'                                          ='Southern Tier'
+2596      +    'Allegany','Cattaraugus','Chautauqua','Erie','Genesee','Niagara',
+2597      +    'Orleans','Wyoming'                                                  ='Western NY'
+2598      +    other                                                                ='Unassigned';
+NOTE: Format $REGION is already on the library WORK.FORMATS.
+NOTE: Format $REGION has been output.
+2599      +  value $borough
+2600      +    'Bronx'='Bronx' 'Kings'='Brooklyn' 'New York'='Manhattan'
+2601      +    'Queens'='Queens' 'Richmond'='Staten Island' other=' ';
+NOTE: Format $BOROUGH is already on the library WORK.FORMATS.
+NOTE: Format $BOROUGH has been output.
+2602      +  value $pqiname
+2603      +    'PQI_01'='Diabetes, short-term complications'
+2604      +    'PQI_03'='Diabetes, long-term complications'
+2605      +    'PQI_05'='COPD or asthma, age 40+'
+2606      +    'PQI_07'='Hypertension'
+2607      +    'PQI_08'='Heart failure'
+2608      +    'PQI_10'='Dehydration (retired 2018)'
+2609      +    'PQI_11'='Bacterial pneumonia'
+2610      +    'PQI_12'='Urinary tract infection'
+2611      +    'PQI_13'='Angina without procedure (retired 2015)'
+2612      +    'PQI_14'='Uncontrolled diabetes'
+2613      +    'PQI_15'='Asthma, age 18-39'
+2614      +    'PQI_16'='Lower-extremity amputation, diabetes'
+2615      +    'PQI_90'='Overall composite'
+2616      +    'PQI_91'='Acute composite'
+2617      +    'PQI_92'='Chronic composite'
+2618      +    'PQI_S01'='All diabetes composite'
+2619      +    'PQI_S02'='All circulatory composite'
+2620      +    'PQI_S03'='All respiratory composite';
+NOTE: Format $PQINAME is already on the library WORK.FORMATS.
+NOTE: Format $PQINAME has been output.
+2621      +  value $drggrp
+2622      +    '139'='Pneumonia' '140'='COPD' '141'='Asthma' '194'='Heart failure'
+2623      +    '199'='Hypertension' '420'='Diabetes' '463'='Kidney and urinary tract infection';
+NOTE: Format $DRGGRP is already on the library WORK.FORMATS.
+NOTE: Format $DRGGRP has been output.
+2624      +  value $payer
+2625      +    'Medicare'='Medicare' 'Medicaid'='Medicaid'
+2626      +    'Private Health Insurance','Blue Cross/Blue Shield',
+2627      +    'Managed Care, Unspecified'='Commercial'
+155                                                        The SAS System                      Monday, December 21, 2026 10:58:51 PM
+
+2628      +    'Self-Pay'='Self-pay' ' '='Unknown' other='Other';
+NOTE: Format $PAYER is already on the library WORK.FORMATS.
+NOTE: Format $PAYER has been output.
+2629      +  value fstatus
+2630      +    1='Above the 99.8% limit' 2='Above the 95% limit' 3='Within the limits'
+2631      +    4='Below the 95% limit'   5='Below the 99.8% limit' 9='Not tested';
+NOTE: Format FSTATUS is already on the library WORK.FORMATS.
+NOTE: Format FSTATUS has been output.
+2632      +run;
+
+NOTE: PROCEDURE FORMAT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              127.29k
+      OS Memory           32944.00k
+      Timestamp           12/22/2026 03:58:51 AM
+      Step Count                        1165  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           24
+      
+
+2633      +
+2634      +/* CSV export with a row count written to the log */
+2635      +%macro to_csv(data, file);
+2636      +  proc export data=&data outfile="&out/&file..csv" dbms=csv replace; run;
+2637      +%mend;
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.
+2638      +%let district=17;
+2639      +
+2640      +filename pluto "&root/raw/pluto_council_zip.csv";
+2641      +proc http out=pluto method="GET"
+2642      +  url="https://data.cityofnewyork.us/resource/64uk-42ks.csv?%nrstr($select)=council,zipcode,sum(unitsres)%20as%20homes%nr
+2642     !+str(&$group)=council,zipcode%nrstr(&$limit)=5000";
+2643      +run;
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           1.22 seconds
+      user cpu time       0.06 seconds
+      system cpu time     0.00 seconds
+      memory              264.29k
+      OS Memory           32944.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1166  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        35
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           24
+156                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+      
+
+2644      +data work.pz;
+2645      +  infile pluto dsd firstobs=2 truncover;
+2646      +  length c_c $4 zip $10;
+2647      +  input c_c $ zip $ homes :best32.;
+2648      +  council=input(c_c,best4.);
+2649      +  if zip ne ' ' and homes>0;
+2650      +run;
+
+NOTE: The infile PLUTO is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/pluto_council_zip.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:52,
+      File Size (bytes)=8865
+
+NOTE: 472 records were read from the infile PLUTO.
+      The minimum record length was 8.
+      The maximum record length was 20.
+NOTE: The data set WORK.PZ has 378 observations and 4 variables.
+NOTE: Compressing data set WORK.PZ increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              766.68k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1167  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     74
+      Page Swaps                        0
+      Voluntary Context Switches        18
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+2651      +proc sql;
+2652      +  create table work.dz as
+2653      +  select zip, council, homes, homes/sum(homes) as share_in_district
+2654      +  from work.pz group by zip;
+NOTE: The query requires remerging summary statistics back with the original data.
+NOTE: Compressing data set WORK.DZ increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table WORK.DZ created, with 378 rows and 4 columns.
+
+2655      +  create table work.d as select zip, share_in_district from work.dz
+2656      +    where council=&district and share_in_district>=0.10;
+NOTE: Compression was disabled for data set WORK.D because compression overhead would increase the size of the data set.
+NOTE: Table WORK.D created, with 7 rows and 2 columns.
+
+2657      +
+2658      +  create table work.r1 as
+2659      +  select p.zip, d.share_in_district, p.year, v.version, p.observed, p.expected, p.oe_ratio,
+2660      +         f.approx_obs as approx_stays_2023, f.status as st
+157                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+2661      +  from lib.pqi_zip p
+2662      +  inner join work.d d on p.zip=d.zip
+2663      +  inner join lib.version_by_year v on p.year=v.year
+2664      +  left join lib.zip_funnel f on p.zip=f.zip and f.pqi='PQI_90' and p.year=&ratio_year
+2665      +  where p.pqi='PQI_90' and p.year between &ratio_year-4 and &ratio_year
+2666      +  order by p.zip, p.year;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set WORK.R1 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table WORK.R1 created, with 35 rows and 9 columns.
+
+2667      +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              17185.01k
+      OS Memory           46212.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1168  Switch Count  8
+      Page Faults                       0
+      Page Reclaims                     1497
+      Page Swaps                        0
+      Voluntary Context Switches        80
+      Involuntary Context Switches      5
+      Block Input Operations            0
+      Block Output Operations           1312
+      
+
+2668      +data work.r1; set work.r1; length funnel_2023 $24;
+2669      +  if year=&ratio_year then funnel_2023=put(st,fstatus.);
+2670      +  share_in_district=round(share_in_district,.001); oe_ratio=round(oe_ratio,.01); drop st;
+2671      +run;
+
+NOTE: There were 35 observations read from the data set WORK.R1.
+NOTE: The data set WORK.R1 has 35 observations and 9 variables.
+NOTE: Compressing data set WORK.R1 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              1065.04k
+      OS Memory           33720.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1169  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     111
+      Page Swaps                        0
+      Voluntary Context Switches        12
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+2672      +title "Council District &district: preventable stays per 100,000 adults, by ZIP and year";
+2673      +proc print data=work.r1 noobs; run;
+
+158                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+NOTE: There were 35 observations read from the data set WORK.R1.
+NOTE: The PROCEDURE PRINT printed page 365.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              676.51k
+      OS Memory           33460.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1170  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+2674      +proc export data=work.r1 outfile="&root/exports/request_1_district_&district..csv" dbms=csv replace;
+2674     !+                                                                                                     run;
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2675        /**********************************************************************
+2676        *   PRODUCT:   SAS
+2677        *   VERSION:   9.4
+2678        *   CREATOR:   External File Interface
+2679        *   DATE:      22DEC26
+2680        *   DESC:      Generated SAS Datastep Code
+2681        *   TEMPLATE SOURCE:  (None Specified.)
+2682        ***********************************************************************/
+2683           data _null_;
+2684           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+2685           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2686           file '/home/uXXXXXXXX/ny-preventable-stays/exports/request_1_district_17.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+2687           if _n_ = 1 then        /* write column names or labels */
+2688            do;
+2689              put
+2690                 "zip"
+2691              ','
+2692                 "share_in_district"
+2693              ','
+2694                 "year"
+2695              ','
+2696                 "version"
+2697              ','
+2698                 "observed"
+2699              ','
+2700                 "expected"
+2701              ','
+2702                 "oe_ratio"
+2703              ','
+2704                 "approx_stays_2023"
+2705              ','
+2706                 "funnel_2023"
+2707              ;
+2708            end;
+159                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+2709          set  WORK.R1   end=EFIEOD;
+2710              format zip $10. ;
+2711              format share_in_district best12. ;
+2712              format year best12. ;
+2713              format version $8. ;
+2714              format observed best12. ;
+2715              format expected best12. ;
+2716              format oe_ratio best12. ;
+2717              format approx_stays_2023 best12. ;
+2718              format funnel_2023 $24. ;
+2719            do;
+2720              EFIOUT + 1;
+2721              put zip $ @;
+2722              put share_in_district @;
+2723              put year @;
+2724              put version $ @;
+2725              put observed @;
+2726              put expected @;
+2727              put oe_ratio @;
+2728              put approx_stays_2023 @;
+2729              put funnel_2023 $ ;
+2730              ;
+2731            end;
+2732           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2733           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2734           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/request_1_district_17.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/request_1_district_17.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:52
+
+NOTE: 36 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/request_1_district_17.csv'.
+      The minimum record length was 48.
+      The maximum record length was 91.
+NOTE: There were 35 observations read from the data set WORK.R1.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9217.73k
+      OS Memory           37416.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1171  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+35 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/request_1_district_17.csv from WORK.R1.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/request_1_district_17.csv" file was successfully created.
+160                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              9217.73k
+      OS Memory           37676.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1171  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     759
+      Page Swaps                        0
+      Voluntary Context Switches        48
+      Involuntary Context Switches      2
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+2735      +title;
+NOTE: %INCLUDE (level 2) ending.
+NOTE: %INCLUDE (level 1) resuming.

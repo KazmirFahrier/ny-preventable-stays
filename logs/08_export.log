@@ -1,0 +1,3606 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              357.09k
+      OS Memory           32944.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1115  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     16
+      Page Swaps                        0
+      Voluntary Context Switches        10
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/08_export.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/08_export.sas.
+865       +/*---------------------------------------------------------------------------
+866       +  08_export.sas   CSVs for Tableau, Power BI and Excel; ODS EXCEL tables
+867       +  Model tables (fact_stays_2024) are plain aggregates of a public row-level
+90                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+868       +  file; the reports built on them apply the 1-to-10 rule at display time.
+869       +---------------------------------------------------------------------------*/
+870       +proc sql;
+871       +  create table lib.dim_measure as
+872       +  select distinct pqi, put(pqi,$pqiname.) as measure length=44,
+873       +         case when pqi in ('PQI_90','PQI_91','PQI_92','PQI_S01','PQI_S02','PQI_S03') then 'Composite' else 'Single
+873      !+condition' end as measure_type length=18,
+874       +         case pqi when 'PQI_05' then '40 and over' when 'PQI_15' then '18 to 39' else '18 and over' end as age_base
+874      !+length=12,
+875       +         case when pqi in ('PQI_10','PQI_13') then 0 else 1 end as in_latest_year
+876       +  from lib.pqi_zip order by pqi;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set LIB.DIM_MEASURE increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table LIB.DIM_MEASURE created, with 18 rows and 5 columns.
+
+877       +
+878       +  create table lib.dim_year as
+879       +  select year, version, zips, measures from lib.version_by_year order by year;
+NOTE: Compressing data set LIB.DIM_YEAR increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table LIB.DIM_YEAR created, with 15 rows and 4 columns.
+
+880       +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.35 seconds
+      user cpu time       0.34 seconds
+      system cpu time     0.08 seconds
+      memory              87143.73k
+      OS Memory           118168.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1116  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     21078
+      Page Swaps                        0
+      Voluntary Context Switches        135
+      Involuntary Context Switches      5
+      Block Input Operations            0
+      Block Output Operations           75304
+      
+
+881       +data lib.dim_year; set lib.dim_year;
+882       +  length note $120 prev $8;
+883       +  prev=lag(version);
+884       +  new_version=(_n_>1 and version ne prev);
+885       +  retain version_segment 0; if _n_=1 or new_version then version_segment+1;
+886       +  /* 2015 and 2020 keep their version-pair neighbours but cover unusual periods */
+887       +  if year=2015 then note='Covers Oct 2014 to Sep 2015, before the ICD-10 change';
+888       +  if year=2020 then note='Stays with a COVID-19 diagnosis excluded';
+889       +  if year=2023 then note='ZIPs with fewer than 200 people removed';
+890       +  drop prev;
+891       +run;
+
+NOTE: There were 15 observations read from the data set LIB.DIM_YEAR.
+NOTE: The data set LIB.DIM_YEAR has 15 observations and 7 variables.
+NOTE: Compressing data set LIB.DIM_YEAR increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+91                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1067.78k
+      OS Memory           33464.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1117  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     112
+      Page Swaps                        0
+      Voluntary Context Switches        36
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+892       +
+893       +data lib.dim_zip;
+894       +  merge lib.pqi_zip(keep=zip in=p) lib.zip_dim; by zip; if first.zip and p and zip ne 'Statewide';
+895       +  if region=' ' then region='Unassigned'; if county=' ' then county='Unassigned';
+896       +  keep zip county region borough pop18;
+897       +run;
+
+NOTE: There were 396106 observations read from the data set LIB.PQI_ZIP.
+NOTE: There were 1826 observations read from the data set LIB.ZIP_DIM.
+NOTE: The data set LIB.DIM_ZIP has 1568 observations and 5 variables.
+NOTE: Compressing data set LIB.DIM_ZIP increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.09 seconds
+      user cpu time       0.08 seconds
+      system cpu time     0.01 seconds
+      memory              3407.90k
+      OS Memory           35132.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1118  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     449
+      Page Swaps                        0
+      Voluntary Context Switches        44
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           528
+      
+
+898       +proc sql;
+899       +  create table lib.fact_pqi_zip as
+900       +  select p.zip, p.year, p.pqi, round(p.observed,.01) as observed, round(p.expected,.01) as expected,
+900      !+round(p.oe_ratio,.001) as oe_ratio
+901       +  from lib.pqi_zip p order by zip, pqi, year;
+NOTE: Invalid (or missing) arguments to the ROUND function have caused the function to return a missing value.
+NOTE: Invalid (or missing) arguments to the ROUND function have caused the function to return a missing value.
+NOTE: Invalid (or missing) arguments to the ROUND function have caused the function to return a missing value.
+NOTE: Compressing data set LIB.FACT_PQI_ZIP increased size by 15.29 percent. 
+      Compressed is 196 pages; un-compressed would require 170 pages.
+NOTE: Table LIB.FACT_PQI_ZIP created, with 396106 rows and 6 columns.
+
+902       +  create table lib.fact_pqi_county as
+92                                                         The SAS System                      Monday, December 21, 2026 10:58:47 PM
+
+903       +  select p.county, put(p.county,$region.) as region length=20, put(p.county,$borough.) as borough length=14, p.year,
+903      !+p.pqi,
+904       +         round(p.observed,.01) as observed, round(p.expected,.01) as expected, round(p.oe_ratio,.001) as oe_ratio
+905       +  from lib.pqi_county p order by county, pqi, year;
+NOTE: Invalid (or missing) arguments to the ROUND function have caused the function to return a missing value.
+NOTE: Invalid (or missing) arguments to the ROUND function have caused the function to return a missing value.
+NOTE: Compressing data set LIB.FACT_PQI_COUNTY decreased size by 0.00 percent. 
+      Compressed is 12 pages; un-compressed would require 12 pages.
+NOTE: Table LIB.FACT_PQI_COUNTY created, with 15984 rows and 8 columns.
+
+906       +  create table lib.dim_hospital as
+907       +  select facility_id, max(facility_name) as hospital length=112, max(put(tranwrd(hospital_county,'Saint','St'),$20.)) as
+907      !+county length=20,
+908       +         put(calculated county,$region.) as region length=20
+909       +  from lib.sparcs_2024 where facility_id is not null group by facility_id;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set LIB.DIM_HOSPITAL increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table LIB.DIM_HOSPITAL created, with 205 rows and 4 columns.
+
+910       +  create table lib.fact_stays_2024 as
+911       +  select coalesce(facility_id,0) as facility_id, drg, condition, payer, age_group, stays, los_days, round(cost,1) as
+911      !+cost, round(charges,1) as charges
+912       +  from lib.fact_stays;
+NOTE: Compressing data set LIB.FACT_STAYS_2024 decreased size by 10.00 percent. 
+      Compressed is 9 pages; un-compressed would require 10 pages.
+NOTE: Table LIB.FACT_STAYS_2024 created, with 11623 rows and 9 columns.
+
+913       +  insert into lib.dim_hospital values (0,'Hospital withheld by the state','Unassigned','Unassigned');
+NOTE: 1 row was inserted into LIB.DIM_HOSPITAL.
+
+914       +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           1.82 seconds
+      user cpu time       2.18 seconds
+      system cpu time     0.24 seconds
+      memory              373527.54k
+      OS Memory           403792.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1119  Switch Count  8
+      Page Faults                       0
+      Page Reclaims                     19387
+      Page Swaps                        0
+      Voluntary Context Switches        8794
+      Involuntary Context Switches      6
+      Block Input Operations            0
+      Block Output Operations           56624
+      
+
+915       +
+916       +data work.zf; set lib.x_zip_funnel;
+917       +  length funnel_result funnel_result_adj $24;
+918       +  funnel_result=put(status,fstatus.); funnel_result_adj=put(status_adj,fstatus.);
+919       +  if approx_exp ne . then approx_exp=round(approx_exp,.01);
+920       +  array l{*} funnel_ratio lo998 lo95 hi95 hi998 phi oe_ratio; do i=1 to dim(l); if l{i} ne . then l{i}=round(l{i},.0001);
+920      !+ end;
+921       +  measure=put(pqi,$pqiname.);
+922       +  keep zip county region borough pqi measure observed expected oe_ratio pop approx_obs approx_exp funnel_ratio lo998 lo95
+93                                                         The SAS System                      Monday, December 21, 2026 10:58:48 PM
+
+922      !+ hi95 hi998
+923       +       phi funnel_result funnel_result_adj suppressed reliability;
+924       +run;
+
+NOTE: There were 23634 observations read from the data set LIB.X_ZIP_FUNNEL.
+NOTE: The data set WORK.ZF has 23634 observations and 22 variables.
+NOTE: Compressing data set WORK.ZF decreased size by 18.00 percent. 
+      Compressed is 41 pages; un-compressed would require 50 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.05 seconds
+      user cpu time       0.04 seconds
+      system cpu time     0.01 seconds
+      memory              4365.20k
+      OS Memory           37304.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1120  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     725
+      Page Swaps                        0
+      Voluntary Context Switches        18
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           10504
+      
+
+925       +
+926       +/* percentages leave SAS as plain numbers, not formatted text */
+927       +data work.recon_h; set lib.recon_hospital; gap_pct=round(gap_pct,.00001); format gap_pct; run;
+
+NOTE: There were 213 observations read from the data set LIB.RECON_HOSPITAL.
+NOTE: The data set WORK.RECON_H has 213 observations and 10 variables.
+NOTE: Compressing data set WORK.RECON_H increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1060.43k
+      OS Memory           33464.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1121  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     103
+      Page Swaps                        0
+      Voluntary Context Switches        17
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+928       +data work.recon_t; set lib.recon_total;    gap_pct=round(gap_pct,.000001); format gap_pct; run;
+
+NOTE: There were 1 observations read from the data set LIB.RECON_TOTAL.
+NOTE: The data set WORK.RECON_T has 1 observations and 6 variables.
+NOTE: Compressing data set WORK.RECON_T increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+94                                                         The SAS System                      Monday, December 21, 2026 10:58:48 PM
+
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1055.12k
+      OS Memory           33464.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1122  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     112
+      Page Swaps                        0
+      Voluntary Context Switches        17
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+929       +data work.ccheck;  set lib.count_check;    difference=round(difference,.00001); format difference; run;
+
+NOTE: There were 1 observations read from the data set LIB.COUNT_CHECK.
+NOTE: The data set WORK.CCHECK has 1 observations and 5 variables.
+NOTE: Compressing data set WORK.CCHECK increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              1055.07k
+      OS Memory           33464.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1123  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     112
+      Page Swaps                        0
+      Voluntary Context Switches        17
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+930       +
+931       +%to_csv(lib.dim_measure,     dim_measure)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+932         /**********************************************************************
+933         *   PRODUCT:   SAS
+934         *   VERSION:   9.4
+935         *   CREATOR:   External File Interface
+936         *   DATE:      22DEC26
+937         *   DESC:      Generated SAS Datastep Code
+938         *   TEMPLATE SOURCE:  (None Specified.)
+939         ***********************************************************************/
+940            data _null_;
+941            %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+942            %let _EFIREC_ = 0;     /* clear export record count macro variable */
+943            file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_measure.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+944            if _n_ = 1 then        /* write column names or labels */
+945             do;
+946               put
+95                                                         The SAS System                      Monday, December 21, 2026 10:58:48 PM
+
+947                  "pqi"
+948               ','
+949                  "measure"
+950               ','
+951                  "measure_type"
+952               ','
+953                  "age_base"
+954               ','
+955                  "in_latest_year"
+956               ;
+957             end;
+958           set  LIB.DIM_MEASURE   end=EFIEOD;
+959               format pqi $8. ;
+960               format measure $44. ;
+961               format measure_type $18. ;
+962               format age_base $12. ;
+963               format in_latest_year best12. ;
+964             do;
+965               EFIOUT + 1;
+966               put pqi $ @;
+967               put measure $ @;
+968               put measure_type $ @;
+969               put age_base $ @;
+970               put in_latest_year ;
+971               ;
+972             end;
+973            if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+974            if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+975            run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_measure.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/dim_measure.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:48
+
+NOTE: 19 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_measure.csv'.
+      The minimum record length was 46.
+      The maximum record length was 77.
+NOTE: There were 18 observations read from the data set LIB.DIM_MEASURE.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9201.26k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1124  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+18 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/dim_measure.csv from LIB.DIM_MEASURE.
+96                                                         The SAS System                      Monday, December 21, 2026 10:58:48 PM
+
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/dim_measure.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              9201.26k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1124  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     759
+      Page Swaps                        0
+      Voluntary Context Switches        56
+      Involuntary Context Switches      3
+      Block Input Operations            0
+      Block Output Operations           80
+      
+
+976       +%to_csv(lib.dim_year,        dim_year)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+977         /**********************************************************************
+978         *   PRODUCT:   SAS
+979         *   VERSION:   9.4
+980         *   CREATOR:   External File Interface
+981         *   DATE:      22DEC26
+982         *   DESC:      Generated SAS Datastep Code
+983         *   TEMPLATE SOURCE:  (None Specified.)
+984         ***********************************************************************/
+985            data _null_;
+986            %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+987            %let _EFIREC_ = 0;     /* clear export record count macro variable */
+988            file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_year.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+989            if _n_ = 1 then        /* write column names or labels */
+990             do;
+991               put
+992                  "year"
+993               ','
+994                  "version"
+995               ','
+996                  "zips"
+997               ','
+998                  "measures"
+999               ','
+1000                 "note"
+1001              ','
+1002                 "new_version"
+1003              ','
+1004                 "version_segment"
+1005              ;
+1006            end;
+1007          set  LIB.DIM_YEAR   end=EFIEOD;
+1008              format year best12. ;
+1009              format version $8. ;
+1010              format zips best12. ;
+97                                                         The SAS System                      Monday, December 21, 2026 10:58:48 PM
+
+1011              format measures best12. ;
+1012              format note $120. ;
+1013              format new_version best12. ;
+1014              format version_segment best12. ;
+1015            do;
+1016              EFIOUT + 1;
+1017              put year @;
+1018              put version $ @;
+1019              put zips @;
+1020              put measures @;
+1021              put note $ @;
+1022              put new_version @;
+1023              put version_segment ;
+1024              ;
+1025            end;
+1026           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1027           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1028           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_year.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/dim_year.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:48
+
+NOTE: 16 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_year.csv'.
+      The minimum record length was 21.
+      The maximum record length was 76.
+NOTE: There were 15 observations read from the data set LIB.DIM_YEAR.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9221.79k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1125  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+15 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/dim_year.csv from LIB.DIM_YEAR.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/dim_year.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9221.79k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1125  Switch Count  7
+98                                                         The SAS System                      Monday, December 21, 2026 10:58:48 PM
+
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        55
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+1029      +%to_csv(lib.dim_zip,         dim_zip)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1030        /**********************************************************************
+1031        *   PRODUCT:   SAS
+1032        *   VERSION:   9.4
+1033        *   CREATOR:   External File Interface
+1034        *   DATE:      22DEC26
+1035        *   DESC:      Generated SAS Datastep Code
+1036        *   TEMPLATE SOURCE:  (None Specified.)
+1037        ***********************************************************************/
+1038           data _null_;
+1039           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1040           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1041           file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_zip.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1042           if _n_ = 1 then        /* write column names or labels */
+1043            do;
+1044              put
+1045                 "zip"
+1046              ','
+1047                 "county"
+1048              ','
+1049                 "pop18"
+1050              ','
+1051                 "region"
+1052              ','
+1053                 "borough"
+1054              ;
+1055            end;
+1056          set  LIB.DIM_ZIP   end=EFIEOD;
+1057              format zip $10. ;
+1058              format county $20. ;
+1059              format pop18 best12. ;
+1060              format region $20. ;
+1061              format borough $14. ;
+1062            do;
+1063              EFIOUT + 1;
+1064              put zip $ @;
+1065              put county $ @;
+1066              put pop18 @;
+1067              put region $ @;
+1068              put borough $ ;
+1069              ;
+1070            end;
+1071           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1072           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1073           run;
+
+99                                                         The SAS System                      Monday, December 21, 2026 10:58:48 PM
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_zip.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/dim_zip.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:48
+
+NOTE: 1569 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_zip.csv'.
+      The minimum record length was 25.
+      The maximum record length was 48.
+NOTE: There were 1568 observations read from the data set LIB.DIM_ZIP.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9208.06k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1126  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           120
+      
+
+1568 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/dim_zip.csv from LIB.DIM_ZIP.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/dim_zip.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9208.06k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1126  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        57
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           144
+      
+
+1074      +%to_csv(lib.dim_hospital,    dim_hospital)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1075        /**********************************************************************
+1076        *   PRODUCT:   SAS
+1077        *   VERSION:   9.4
+1078        *   CREATOR:   External File Interface
+1079        *   DATE:      22DEC26
+1080        *   DESC:      Generated SAS Datastep Code
+100                                                        The SAS System                      Monday, December 21, 2026 10:58:48 PM
+
+1081        *   TEMPLATE SOURCE:  (None Specified.)
+1082        ***********************************************************************/
+1083           data _null_;
+1084           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1085           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1086           file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_hospital.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1087           if _n_ = 1 then        /* write column names or labels */
+1088            do;
+1089              put
+1090                 "facility_id"
+1091              ','
+1092                 "hospital"
+1093              ','
+1094                 "county"
+1095              ','
+1096                 "region"
+1097              ;
+1098            end;
+1099          set  LIB.DIM_HOSPITAL   end=EFIEOD;
+1100              format facility_id best12. ;
+1101              format hospital $112. ;
+1102              format county $20. ;
+1103              format region $20. ;
+1104            do;
+1105              EFIOUT + 1;
+1106              put facility_id @;
+1107              put hospital $ @;
+1108              put county $ @;
+1109              put region $ ;
+1110              ;
+1111            end;
+1112           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1113           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1114           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_hospital.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/dim_hospital.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:48
+
+NOTE: 207 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/dim_hospital.csv'.
+      The minimum record length was 34.
+      The maximum record length was 111.
+NOTE: There were 206 observations read from the data set LIB.DIM_HOSPITAL.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9211.34k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1127  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+101                                                        The SAS System                      Monday, December 21, 2026 10:58:48 PM
+
+      Block Input Operations            0
+      Block Output Operations           24
+      
+
+206 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/dim_hospital.csv from LIB.DIM_HOSPITAL.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/dim_hospital.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              9211.34k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:48 AM
+      Step Count                        1127  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        55
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           56
+      
+
+1115      +%to_csv(lib.fact_pqi_zip,    fact_pqi_zip)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1116        /**********************************************************************
+1117        *   PRODUCT:   SAS
+1118        *   VERSION:   9.4
+1119        *   CREATOR:   External File Interface
+1120        *   DATE:      22DEC26
+1121        *   DESC:      Generated SAS Datastep Code
+1122        *   TEMPLATE SOURCE:  (None Specified.)
+1123        ***********************************************************************/
+1124           data _null_;
+1125           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1126           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1127           file '/home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_zip.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1128           if _n_ = 1 then        /* write column names or labels */
+1129            do;
+1130              put
+1131                 "zip"
+1132              ','
+1133                 "year"
+1134              ','
+1135                 "pqi"
+1136              ','
+1137                 "observed"
+1138              ','
+1139                 "expected"
+1140              ','
+1141                 "oe_ratio"
+1142              ;
+1143            end;
+1144          set  LIB.FACT_PQI_ZIP   end=EFIEOD;
+102                                                        The SAS System                      Monday, December 21, 2026 10:58:48 PM
+
+1145              format zip $10. ;
+1146              format year best12. ;
+1147              format pqi $8. ;
+1148              format observed best12. ;
+1149              format expected best12. ;
+1150              format oe_ratio best12. ;
+1151            do;
+1152              EFIOUT + 1;
+1153              put zip $ @;
+1154              put year @;
+1155              put pqi $ @;
+1156              put observed @;
+1157              put expected @;
+1158              put oe_ratio ;
+1159              ;
+1160            end;
+1161           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1162           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1163           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_zip.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_zip.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:48
+
+NOTE: 396107 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_zip.csv'.
+      The minimum record length was 20.
+      The maximum record length was 42.
+NOTE: There were 396106 observations read from the data set LIB.FACT_PQI_ZIP.
+NOTE: DATA statement used (Total process time):
+      real time           0.51 seconds
+      user cpu time       0.47 seconds
+      system cpu time     0.01 seconds
+      memory              12415.03k
+      OS Memory           41256.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1128  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     169
+      Page Swaps                        0
+      Voluntary Context Switches        247
+      Involuntary Context Switches      2
+      Block Input Operations            0
+      Block Output Operations           27304
+      
+
+396106 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_zip.csv from LIB.FACT_PQI_ZIP.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_zip.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.54 seconds
+      user cpu time       0.49 seconds
+      system cpu time     0.01 seconds
+      memory              12415.03k
+      OS Memory           41516.00k
+      Timestamp           12/22/2026 03:58:49 AM
+103                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+      Step Count                        1128  Switch Count  8
+      Page Faults                       0
+      Page Reclaims                     1582
+      Page Swaps                        0
+      Voluntary Context Switches        300
+      Involuntary Context Switches      2
+      Block Input Operations            0
+      Block Output Operations           27336
+      
+
+1164      +%to_csv(lib.fact_pqi_county, fact_pqi_county)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1165        /**********************************************************************
+1166        *   PRODUCT:   SAS
+1167        *   VERSION:   9.4
+1168        *   CREATOR:   External File Interface
+1169        *   DATE:      22DEC26
+1170        *   DESC:      Generated SAS Datastep Code
+1171        *   TEMPLATE SOURCE:  (None Specified.)
+1172        ***********************************************************************/
+1173           data _null_;
+1174           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1175           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1176           file '/home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_county.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1177           if _n_ = 1 then        /* write column names or labels */
+1178            do;
+1179              put
+1180                 "county"
+1181              ','
+1182                 "region"
+1183              ','
+1184                 "borough"
+1185              ','
+1186                 "year"
+1187              ','
+1188                 "pqi"
+1189              ','
+1190                 "observed"
+1191              ','
+1192                 "expected"
+1193              ','
+1194                 "oe_ratio"
+1195              ;
+1196            end;
+1197          set  LIB.FACT_PQI_COUNTY   end=EFIEOD;
+1198              format county $20. ;
+1199              format region $20. ;
+1200              format borough $14. ;
+1201              format year best12. ;
+1202              format pqi $8. ;
+1203              format observed best12. ;
+1204              format expected best12. ;
+1205              format oe_ratio best12. ;
+1206            do;
+1207              EFIOUT + 1;
+1208              put county $ @;
+104                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1209              put region $ @;
+1210              put borough $ @;
+1211              put year @;
+1212              put pqi $ @;
+1213              put observed @;
+1214              put expected @;
+1215              put oe_ratio ;
+1216              ;
+1217            end;
+1218           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1219           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1220           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_county.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_county.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 15985 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_county.csv'.
+      The minimum record length was 38.
+      The maximum record length was 70.
+NOTE: There were 15984 observations read from the data set LIB.FACT_PQI_COUNTY.
+NOTE: DATA statement used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              10700.06k
+      OS Memory           38184.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1129  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     169
+      Page Swaps                        0
+      Voluntary Context Switches        32
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1736
+      
+
+15984 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_county.csv from LIB.FACT_PQI_COUNTY.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/fact_pqi_county.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.06 seconds
+      user cpu time       0.04 seconds
+      system cpu time     0.01 seconds
+      memory              10700.06k
+      OS Memory           38444.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1129  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     1162
+      Page Swaps                        0
+      Voluntary Context Switches        77
+      Involuntary Context Switches      0
+      Block Input Operations            0
+105                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+      Block Output Operations           1760
+      
+
+1221      +%to_csv(lib.fact_stays_2024, fact_stays_2024)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1222        /**********************************************************************
+1223        *   PRODUCT:   SAS
+1224        *   VERSION:   9.4
+1225        *   CREATOR:   External File Interface
+1226        *   DATE:      22DEC26
+1227        *   DESC:      Generated SAS Datastep Code
+1228        *   TEMPLATE SOURCE:  (None Specified.)
+1229        ***********************************************************************/
+1230           data _null_;
+1231           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1232           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1233           file '/home/uXXXXXXXX/ny-preventable-stays/exports/fact_stays_2024.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1234           if _n_ = 1 then        /* write column names or labels */
+1235            do;
+1236              put
+1237                 "facility_id"
+1238              ','
+1239                 "drg"
+1240              ','
+1241                 "condition"
+1242              ','
+1243                 "payer"
+1244              ','
+1245                 "age_group"
+1246              ','
+1247                 "stays"
+1248              ','
+1249                 "los_days"
+1250              ','
+1251                 "cost"
+1252              ','
+1253                 "charges"
+1254              ;
+1255            end;
+1256          set  LIB.FACT_STAYS_2024   end=EFIEOD;
+1257              format facility_id best12. ;
+1258              format drg $3. ;
+1259              format condition $34. ;
+1260              format payer $12. ;
+1261              format age_group $11. ;
+1262              format stays best12. ;
+1263              format los_days best12. ;
+1264              format cost best12. ;
+1265              format charges best12. ;
+1266            do;
+1267              EFIOUT + 1;
+1268              put facility_id @;
+1269              put drg $ @;
+1270              put condition $ @;
+1271              put payer $ @;
+1272              put age_group $ @;
+106                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1273              put stays @;
+1274              put los_days @;
+1275              put cost @;
+1276              put charges ;
+1277              ;
+1278            end;
+1279           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1280           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1281           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/fact_stays_2024.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/fact_stays_2024.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 11624 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/fact_stays_2024.csv'.
+      The minimum record length was 37.
+      The maximum record length was 90.
+NOTE: There were 11623 observations read from the data set LIB.FACT_STAYS_2024.
+NOTE: DATA statement used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              10127.39k
+      OS Memory           37928.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1130  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     138
+      Page Swaps                        0
+      Voluntary Context Switches        24
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1312
+      
+
+11623 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/fact_stays_2024.csv from LIB.FACT_STAYS_2024.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/fact_stays_2024.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.05 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.01 seconds
+      memory              10127.39k
+      OS Memory           38188.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1130  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     1127
+      Page Swaps                        0
+      Voluntary Context Switches        70
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           1336
+      
+
+107                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1282      +%to_csv(work.zf,             zip_funnel_2023)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1283        /**********************************************************************
+1284        *   PRODUCT:   SAS
+1285        *   VERSION:   9.4
+1286        *   CREATOR:   External File Interface
+1287        *   DATE:      22DEC26
+1288        *   DESC:      Generated SAS Datastep Code
+1289        *   TEMPLATE SOURCE:  (None Specified.)
+1290        ***********************************************************************/
+1291           data _null_;
+1292           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1293           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1294           file '/home/uXXXXXXXX/ny-preventable-stays/exports/zip_funnel_2023.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1295           if _n_ = 1 then        /* write column names or labels */
+1296            do;
+1297              put
+1298                 "zip"
+1299              ','
+1300                 "pqi"
+1301              ','
+1302                 "observed"
+1303              ','
+1304                 "expected"
+1305              ','
+1306                 "oe_ratio"
+1307              ','
+1308                 "county"
+1309              ','
+1310                 "region"
+1311              ','
+1312                 "borough"
+1313              ','
+1314                 "pop"
+1315              ','
+1316                 "approx_obs"
+1317              ','
+1318                 "approx_exp"
+1319              ','
+1320                 "funnel_ratio"
+1321              ','
+1322                 "lo998"
+1323              ','
+1324                 "lo95"
+1325              ','
+1326                 "hi95"
+1327              ','
+1328                 "hi998"
+1329              ','
+1330                 "phi"
+1331              ','
+1332                 "suppressed"
+1333              ','
+1334                 "reliability"
+1335              ','
+1336                 "funnel_result"
+108                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1337              ','
+1338                 "funnel_result_adj"
+1339              ','
+1340                 "measure"
+1341              ;
+1342            end;
+1343          set  WORK.ZF   end=EFIEOD;
+1344              format zip $10. ;
+1345              format pqi $8. ;
+1346              format observed best12. ;
+1347              format expected best12. ;
+1348              format oe_ratio best12. ;
+1349              format county $20. ;
+1350              format region $20. ;
+1351              format borough $14. ;
+1352              format pop best12. ;
+1353              format approx_obs best12. ;
+1354              format approx_exp best12. ;
+1355              format funnel_ratio best12. ;
+1356              format lo998 best12. ;
+1357              format lo95 best12. ;
+1358              format hi95 best12. ;
+1359              format hi998 best12. ;
+1360              format phi best12. ;
+1361              format suppressed best12. ;
+1362              format reliability $12. ;
+1363              format funnel_result $24. ;
+1364              format funnel_result_adj $24. ;
+1365              format measure $39. ;
+1366            do;
+1367              EFIOUT + 1;
+1368              put zip $ @;
+1369              put pqi $ @;
+1370              put observed @;
+1371              put expected @;
+1372              put oe_ratio @;
+1373              put county $ @;
+1374              put region $ @;
+1375              put borough $ @;
+1376              put pop @;
+1377              put approx_obs @;
+1378              put approx_exp @;
+1379              put funnel_ratio @;
+1380              put lo998 @;
+1381              put lo95 @;
+1382              put hi95 @;
+1383              put hi998 @;
+1384              put phi @;
+1385              put suppressed @;
+1386              put reliability $ @;
+1387              put funnel_result $ @;
+1388              put funnel_result_adj $ @;
+1389              put measure $ ;
+1390              ;
+1391            end;
+1392           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1393           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1394           run;
+109                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/zip_funnel_2023.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/zip_funnel_2023.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 23635 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/zip_funnel_2023.csv'.
+      The minimum record length was 114.
+      The maximum record length was 214.
+NOTE: There were 23634 observations read from the data set WORK.ZF.
+NOTE: DATA statement used (Total process time):
+      real time           0.11 seconds
+      user cpu time       0.09 seconds
+      system cpu time     0.01 seconds
+      memory              12561.17k
+      OS Memory           41256.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1131  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     169
+      Page Swaps                        0
+      Voluntary Context Switches        55
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           7976
+      
+
+23634 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/zip_funnel_2023.csv from WORK.ZF.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/zip_funnel_2023.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.14 seconds
+      user cpu time       0.12 seconds
+      system cpu time     0.01 seconds
+      memory              12561.17k
+      OS Memory           41516.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1131  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     1582
+      Page Swaps                        0
+      Voluntary Context Switches        96
+      Involuntary Context Switches      3
+      Block Input Operations            0
+      Block Output Operations           8008
+      
+
+1395      +%to_csv(lib.x_condition,     cost_by_condition)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1396        /**********************************************************************
+1397        *   PRODUCT:   SAS
+1398        *   VERSION:   9.4
+1399        *   CREATOR:   External File Interface
+1400        *   DATE:      22DEC26
+110                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1401        *   DESC:      Generated SAS Datastep Code
+1402        *   TEMPLATE SOURCE:  (None Specified.)
+1403        ***********************************************************************/
+1404           data _null_;
+1405           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1406           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1407           file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_condition.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1408           if _n_ = 1 then        /* write column names or labels */
+1409            do;
+1410              put
+1411                 "condition"
+1412              ','
+1413                 "stays"
+1414              ','
+1415                 "median_los"
+1416              ','
+1417                 "median_cost"
+1418              ','
+1419                 "mean_los"
+1420              ','
+1421                 "mean_cost"
+1422              ','
+1423                 "medicaid_share"
+1424              ','
+1425                 "sum_cost"
+1426              ','
+1427                 "medicaid_stays"
+1428              ','
+1429                 "suppressed"
+1430              ','
+1431                 "reliability"
+1432              ;
+1433            end;
+1434          set  LIB.X_CONDITION   end=EFIEOD;
+1435              format condition $34. ;
+1436              format stays best12. ;
+1437              format median_los best12. ;
+1438              format median_cost best12. ;
+1439              format mean_los best12. ;
+1440              format mean_cost best12. ;
+1441              format medicaid_share best12. ;
+1442              format sum_cost best12. ;
+1443              format medicaid_stays best12. ;
+1444              format suppressed best12. ;
+1445              format reliability $12. ;
+1446            do;
+1447              EFIOUT + 1;
+1448              put condition $ @;
+1449              put stays @;
+1450              put median_los @;
+1451              put median_cost @;
+1452              put mean_los @;
+1453              put mean_cost @;
+1454              put medicaid_share @;
+1455              put sum_cost @;
+1456              put medicaid_stays @;
+1457              put suppressed @;
+1458              put reliability $ ;
+111                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1459              ;
+1460            end;
+1461           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1462           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1463           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_condition.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_condition.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 8 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_condition.csv'.
+      The minimum record length was 83.
+      The maximum record length was 119.
+NOTE: There were 7 observations read from the data set LIB.X_CONDITION.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9245.25k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1132  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+7 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_condition.csv from LIB.X_CONDITION.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_condition.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9245.25k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1132  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        55
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+1464      +%to_csv(lib.x_region,        cost_by_region)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+112                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1465        /**********************************************************************
+1466        *   PRODUCT:   SAS
+1467        *   VERSION:   9.4
+1468        *   CREATOR:   External File Interface
+1469        *   DATE:      22DEC26
+1470        *   DESC:      Generated SAS Datastep Code
+1471        *   TEMPLATE SOURCE:  (None Specified.)
+1472        ***********************************************************************/
+1473           data _null_;
+1474           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1475           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1476           file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1477           if _n_ = 1 then        /* write column names or labels */
+1478            do;
+1479              put
+1480                 "region"
+1481              ','
+1482                 "stays"
+1483              ','
+1484                 "median_los"
+1485              ','
+1486                 "median_cost"
+1487              ','
+1488                 "mean_los"
+1489              ','
+1490                 "mean_cost"
+1491              ','
+1492                 "medicaid_share"
+1493              ','
+1494                 "sum_cost"
+1495              ','
+1496                 "medicaid_stays"
+1497              ','
+1498                 "suppressed"
+1499              ','
+1500                 "reliability"
+1501              ;
+1502            end;
+1503          set  LIB.X_REGION   end=EFIEOD;
+1504              format region $20. ;
+1505              format stays best12. ;
+1506              format median_los best12. ;
+1507              format median_cost best12. ;
+1508              format mean_los best12. ;
+1509              format mean_cost best12. ;
+1510              format medicaid_share best12. ;
+1511              format sum_cost best12. ;
+1512              format medicaid_stays best12. ;
+1513              format suppressed best12. ;
+1514              format reliability $12. ;
+1515            do;
+1516              EFIOUT + 1;
+1517              put region $ @;
+1518              put stays @;
+1519              put median_los @;
+1520              put median_cost @;
+1521              put mean_los @;
+1522              put mean_cost @;
+113                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1523              put medicaid_share @;
+1524              put sum_cost @;
+1525              put medicaid_stays @;
+1526              put suppressed @;
+1527              put reliability $ ;
+1528              ;
+1529            end;
+1530           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1531           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1532           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 10 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region.csv'.
+      The minimum record length was 83.
+      The maximum record length was 116.
+NOTE: There were 9 observations read from the data set LIB.X_REGION.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9226.04k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1133  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+9 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region.csv from LIB.X_REGION.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              9226.04k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1133  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        55
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           40
+      
+114                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+
+1533      +%to_csv(lib.x_region_condition, cost_by_region_condition)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1534        /**********************************************************************
+1535        *   PRODUCT:   SAS
+1536        *   VERSION:   9.4
+1537        *   CREATOR:   External File Interface
+1538        *   DATE:      22DEC26
+1539        *   DESC:      Generated SAS Datastep Code
+1540        *   TEMPLATE SOURCE:  (None Specified.)
+1541        ***********************************************************************/
+1542           data _null_;
+1543           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1544           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1545           file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region_condition.csv' delimiter=',' DSD DROPOVER
+1545     ! lrecl=32767;
+1546           if _n_ = 1 then        /* write column names or labels */
+1547            do;
+1548              put
+1549                 "region"
+1550              ','
+1551                 "condition"
+1552              ','
+1553                 "stays"
+1554              ','
+1555                 "median_los"
+1556              ','
+1557                 "median_cost"
+1558              ','
+1559                 "mean_los"
+1560              ','
+1561                 "mean_cost"
+1562              ','
+1563                 "medicaid_share"
+1564              ','
+1565                 "sum_cost"
+1566              ','
+1567                 "medicaid_stays"
+1568              ','
+1569                 "suppressed"
+1570              ','
+1571                 "reliability"
+1572              ;
+1573            end;
+1574          set  LIB.X_REGION_CONDITION   end=EFIEOD;
+1575              format region $20. ;
+1576              format condition $34. ;
+1577              format stays best12. ;
+1578              format median_los best12. ;
+1579              format median_cost best12. ;
+1580              format mean_los best12. ;
+1581              format mean_cost best12. ;
+1582              format medicaid_share best12. ;
+1583              format sum_cost best12. ;
+1584              format medicaid_stays best12. ;
+1585              format suppressed best12. ;
+115                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1586              format reliability $12. ;
+1587            do;
+1588              EFIOUT + 1;
+1589              put region $ @;
+1590              put condition $ @;
+1591              put stays @;
+1592              put median_los @;
+1593              put median_cost @;
+1594              put mean_los @;
+1595              put mean_cost @;
+1596              put medicaid_share @;
+1597              put sum_cost @;
+1598              put medicaid_stays @;
+1599              put suppressed @;
+1600              put reliability $ ;
+1601              ;
+1602            end;
+1603           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1604           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1605           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region_condition.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region_condition.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 64 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region_condition.csv'.
+      The minimum record length was 38.
+      The maximum record length was 129.
+NOTE: There were 63 observations read from the data set LIB.X_REGION_CONDITION.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9229.92k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1134  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           24
+      
+
+63 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region_condition.csv from LIB.X_REGION_CONDITION.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_region_condition.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9229.92k
+      OS Memory           37420.00k
+116                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1134  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        55
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           48
+      
+
+1606      +%to_csv(lib.x_payer,         cost_by_payer)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1607        /**********************************************************************
+1608        *   PRODUCT:   SAS
+1609        *   VERSION:   9.4
+1610        *   CREATOR:   External File Interface
+1611        *   DATE:      22DEC26
+1612        *   DESC:      Generated SAS Datastep Code
+1613        *   TEMPLATE SOURCE:  (None Specified.)
+1614        ***********************************************************************/
+1615           data _null_;
+1616           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1617           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1618           file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_payer.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1619           if _n_ = 1 then        /* write column names or labels */
+1620            do;
+1621              put
+1622                 "payer"
+1623              ','
+1624                 "stays"
+1625              ','
+1626                 "median_los"
+1627              ','
+1628                 "median_cost"
+1629              ','
+1630                 "mean_los"
+1631              ','
+1632                 "mean_cost"
+1633              ','
+1634                 "medicaid_share"
+1635              ','
+1636                 "sum_cost"
+1637              ','
+1638                 "medicaid_stays"
+1639              ','
+1640                 "suppressed"
+1641              ','
+1642                 "reliability"
+1643              ;
+1644            end;
+1645          set  LIB.X_PAYER   end=EFIEOD;
+1646              format payer $12. ;
+1647              format stays best12. ;
+1648              format median_los best12. ;
+1649              format median_cost best12. ;
+117                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1650              format mean_los best12. ;
+1651              format mean_cost best12. ;
+1652              format medicaid_share best12. ;
+1653              format sum_cost best12. ;
+1654              format medicaid_stays best12. ;
+1655              format suppressed best12. ;
+1656              format reliability $12. ;
+1657            do;
+1658              EFIOUT + 1;
+1659              put payer $ @;
+1660              put stays @;
+1661              put median_los @;
+1662              put median_cost @;
+1663              put mean_los @;
+1664              put mean_cost @;
+1665              put medicaid_share @;
+1666              put sum_cost @;
+1667              put medicaid_stays @;
+1668              put suppressed @;
+1669              put reliability $ ;
+1670              ;
+1671            end;
+1672           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1673           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1674           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_payer.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_payer.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 7 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_payer.csv'.
+      The minimum record length was 67.
+      The maximum record length was 115.
+NOTE: There were 6 observations read from the data set LIB.X_PAYER.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9225.20k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1135  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+6 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_payer.csv from LIB.X_PAYER.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_payer.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+118                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9225.20k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1135  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        55
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           48
+      
+
+1675      +%to_csv(lib.x_hospital,      cost_by_hospital)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1676        /**********************************************************************
+1677        *   PRODUCT:   SAS
+1678        *   VERSION:   9.4
+1679        *   CREATOR:   External File Interface
+1680        *   DATE:      22DEC26
+1681        *   DESC:      Generated SAS Datastep Code
+1682        *   TEMPLATE SOURCE:  (None Specified.)
+1683        ***********************************************************************/
+1684           data _null_;
+1685           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1686           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1687           file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_hospital.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1688           if _n_ = 1 then        /* write column names or labels */
+1689            do;
+1690              put
+1691                 "facility_id"
+1692              ','
+1693                 "facility_name"
+1694              ','
+1695                 "region"
+1696              ','
+1697                 "stays"
+1698              ','
+1699                 "median_los"
+1700              ','
+1701                 "median_cost"
+1702              ','
+1703                 "mean_los"
+1704              ','
+1705                 "mean_cost"
+1706              ','
+1707                 "medicaid_share"
+1708              ','
+1709                 "sum_cost"
+1710              ','
+1711                 "medicaid_stays"
+1712              ','
+1713                 "suppressed"
+119                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1714              ','
+1715                 "reliability"
+1716              ;
+1717            end;
+1718          set  LIB.X_HOSPITAL   end=EFIEOD;
+1719              format facility_id best12. ;
+1720              format facility_name $112. ;
+1721              format region $20. ;
+1722              format stays best12. ;
+1723              format median_los best12. ;
+1724              format median_cost best12. ;
+1725              format mean_los best12. ;
+1726              format mean_cost best12. ;
+1727              format medicaid_share best12. ;
+1728              format sum_cost best12. ;
+1729              format medicaid_stays best12. ;
+1730              format suppressed best12. ;
+1731              format reliability $12. ;
+1732            do;
+1733              EFIOUT + 1;
+1734              put facility_id @;
+1735              put facility_name $ @;
+1736              put region $ @;
+1737              put stays @;
+1738              put median_los @;
+1739              put median_cost @;
+1740              put mean_los @;
+1741              put mean_cost @;
+1742              put medicaid_share @;
+1743              put sum_cost @;
+1744              put medicaid_stays @;
+1745              put suppressed @;
+1746              put reliability $ ;
+1747              ;
+1748            end;
+1749           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1750           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1751           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_hospital.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_hospital.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 187 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_hospital.csv'.
+      The minimum record length was 57.
+      The maximum record length was 177.
+NOTE: There were 186 observations read from the data set LIB.X_HOSPITAL.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9256.90k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1136  Switch Count  0
+      Page Faults                       0
+120                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           56
+      
+
+186 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_hospital.csv from LIB.X_HOSPITAL.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/cost_by_hospital.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              9256.90k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1136  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        54
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           88
+      
+
+1752      +%to_csv(lib.cost_all,        cost_all)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1753        /**********************************************************************
+1754        *   PRODUCT:   SAS
+1755        *   VERSION:   9.4
+1756        *   CREATOR:   External File Interface
+1757        *   DATE:      22DEC26
+1758        *   DESC:      Generated SAS Datastep Code
+1759        *   TEMPLATE SOURCE:  (None Specified.)
+1760        ***********************************************************************/
+1761           data _null_;
+1762           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1763           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1764           file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_all.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1765           if _n_ = 1 then        /* write column names or labels */
+1766            do;
+1767              put
+1768                 "stays"
+1769              ','
+1770                 "median_los"
+1771              ','
+1772                 "median_cost"
+1773              ','
+1774                 "mean_los"
+1775              ','
+1776                 "mean_cost"
+1777              ','
+121                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1778                 "medicaid_share"
+1779              ','
+1780                 "sum_cost"
+1781              ','
+1782                 "medicaid_stays"
+1783              ;
+1784            end;
+1785          set  LIB.COST_ALL   end=EFIEOD;
+1786              format stays best12. ;
+1787              format median_los best12. ;
+1788              format median_cost best12. ;
+1789              format mean_los best12. ;
+1790              format mean_cost best12. ;
+1791              format medicaid_share best12. ;
+1792              format sum_cost best12. ;
+1793              format medicaid_stays best12. ;
+1794            do;
+1795              EFIOUT + 1;
+1796              put stays @;
+1797              put median_los @;
+1798              put median_cost @;
+1799              put mean_los @;
+1800              put mean_cost @;
+1801              put medicaid_share @;
+1802              put sum_cost @;
+1803              put medicaid_stays ;
+1804              ;
+1805            end;
+1806           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1807           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1808           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_all.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/cost_all.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 2 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/cost_all.csv'.
+      The minimum record length was 76.
+      The maximum record length was 86.
+NOTE: There were 1 observations read from the data set LIB.COST_ALL.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9205.37k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1137  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+122                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+
+1 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/cost_all.csv from LIB.COST_ALL.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/cost_all.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9205.37k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1137  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        54
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+1809      +%to_csv(lib.x_area_rates,    area_rates_2024)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1810        /**********************************************************************
+1811        *   PRODUCT:   SAS
+1812        *   VERSION:   9.4
+1813        *   CREATOR:   External File Interface
+1814        *   DATE:      22DEC26
+1815        *   DESC:      Generated SAS Datastep Code
+1816        *   TEMPLATE SOURCE:  (None Specified.)
+1817        ***********************************************************************/
+1818           data _null_;
+1819           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1820           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1821           file '/home/uXXXXXXXX/ny-preventable-stays/exports/area_rates_2024.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1822           if _n_ = 1 then        /* write column names or labels */
+1823            do;
+1824              put
+1825                 "area"
+1826              ','
+1827                 "stays"
+1828              ','
+1829                 "adults"
+1830              ','
+1831                 "crude_rate"
+1832              ','
+1833                 "adj_rate"
+1834              ','
+1835                 "adj_lo"
+1836              ','
+1837                 "adj_hi"
+1838              ','
+1839                 "suppressed"
+1840              ','
+1841                 "reliability"
+123                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1842              ;
+1843            end;
+1844          set  LIB.X_AREA_RATES   end=EFIEOD;
+1845              format area $20. ;
+1846              format stays best12. ;
+1847              format adults best12. ;
+1848              format crude_rate best12. ;
+1849              format adj_rate d8. ;
+1850              format adj_lo d8. ;
+1851              format adj_hi d8. ;
+1852              format suppressed best12. ;
+1853              format reliability $12. ;
+1854            do;
+1855              EFIOUT + 1;
+1856              put area $ @;
+1857              put stays @;
+1858              put adults @;
+1859              put crude_rate @;
+1860              put adj_rate @;
+1861              put adj_lo @;
+1862              put adj_hi @;
+1863              put suppressed @;
+1864              put reliability $ ;
+1865              ;
+1866            end;
+1867           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1868           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1869           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/area_rates_2024.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/area_rates_2024.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 13 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/area_rates_2024.csv'.
+      The minimum record length was 56.
+      The maximum record length was 74.
+NOTE: There were 12 observations read from the data set LIB.X_AREA_RATES.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.01 seconds
+      memory              9210.07k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1138  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+12 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/area_rates_2024.csv from LIB.X_AREA_RATES.
+  
+124                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/area_rates_2024.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              9210.07k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1138  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        55
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+1870      +%to_csv(lib.stays_not_placed, stays_not_placed)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1871        /**********************************************************************
+1872        *   PRODUCT:   SAS
+1873        *   VERSION:   9.4
+1874        *   CREATOR:   External File Interface
+1875        *   DATE:      22DEC26
+1876        *   DESC:      Generated SAS Datastep Code
+1877        *   TEMPLATE SOURCE:  (None Specified.)
+1878        ***********************************************************************/
+1879           data _null_;
+1880           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1881           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1882           file '/home/uXXXXXXXX/ny-preventable-stays/exports/stays_not_placed.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1883           if _n_ = 1 then        /* write column names or labels */
+1884            do;
+1885              put
+1886                 "reason"
+1887              ','
+1888                 "stays"
+1889              ;
+1890            end;
+1891          set  LIB.STAYS_NOT_PLACED   end=EFIEOD;
+1892              format reason $30. ;
+1893              format stays best12. ;
+1894            do;
+1895              EFIOUT + 1;
+1896              put reason $ @;
+1897              put stays ;
+1898              ;
+1899            end;
+1900           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1901           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1902           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/stays_not_placed.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/stays_not_placed.csv,
+125                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+
+NOTE: 3 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/stays_not_placed.csv'.
+      The minimum record length was 12.
+      The maximum record length was 32.
+NOTE: There were 2 observations read from the data set LIB.STAYS_NOT_PLACED.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9184.26k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1139  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+2 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/stays_not_placed.csv from LIB.STAYS_NOT_PLACED.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/stays_not_placed.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9189.75k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1139  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        54
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+1903      +%to_csv(lib.survey,          survey_2020)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1904        /**********************************************************************
+1905        *   PRODUCT:   SAS
+1906        *   VERSION:   9.4
+1907        *   CREATOR:   External File Interface
+1908        *   DATE:      22DEC26
+1909        *   DESC:      Generated SAS Datastep Code
+1910        *   TEMPLATE SOURCE:  (None Specified.)
+1911        ***********************************************************************/
+126                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+1912           data _null_;
+1913           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1914           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+1915           file '/home/uXXXXXXXX/ny-preventable-stays/exports/survey_2020.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1916           if _n_ = 1 then        /* write column names or labels */
+1917            do;
+1918              put
+1919                 "measure"
+1920              ','
+1921                 "domain"
+1922              ','
+1923                 "n"
+1924              ','
+1925                 "pct"
+1926              ','
+1927                 "se"
+1928              ','
+1929                 "lo"
+1930              ','
+1931                 "hi"
+1932              ','
+1933                 "rse"
+1934              ','
+1935                 "reliability"
+1936              ;
+1937            end;
+1938          set  LIB.SURVEY   end=EFIEOD;
+1939              format measure $44. ;
+1940              format domain $30. ;
+1941              format n best12. ;
+1942              format pct 8.4 ;
+1943              format se 8.4 ;
+1944              format lo 8.4 ;
+1945              format hi 8.4 ;
+1946              format rse best12. ;
+1947              format reliability $24. ;
+1948            do;
+1949              EFIOUT + 1;
+1950              put measure $ @;
+1951              put domain $ @;
+1952              put n @;
+1953              put pct @;
+1954              put se @;
+1955              put lo @;
+1956              put hi @;
+1957              put rse @;
+1958              put reliability $ ;
+1959              ;
+1960            end;
+1961           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+1962           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+1963           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/survey_2020.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/survey_2020.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:49
+127                                                        The SAS System                      Monday, December 21, 2026 10:58:49 PM
+
+
+NOTE: 21 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/survey_2020.csv'.
+      The minimum record length was 45.
+      The maximum record length was 120.
+NOTE: There were 20 observations read from the data set LIB.SURVEY.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9220.96k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1140  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+20 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/survey_2020.csv from LIB.SURVEY.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/survey_2020.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              9220.96k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:49 AM
+      Step Count                        1140  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        53
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+1964      +%to_csv(lib.borough_context, borough_context)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+1965        /**********************************************************************
+1966        *   PRODUCT:   SAS
+1967        *   VERSION:   9.4
+1968        *   CREATOR:   External File Interface
+1969        *   DATE:      22DEC26
+1970        *   DESC:      Generated SAS Datastep Code
+1971        *   TEMPLATE SOURCE:  (None Specified.)
+1972        ***********************************************************************/
+1973           data _null_;
+1974           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+1975           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+128                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+1976           file '/home/uXXXXXXXX/ny-preventable-stays/exports/borough_context.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+1977           if _n_ = 1 then        /* write column names or labels */
+1978            do;
+1979              put
+1980                 "borough"
+1981              ','
+1982                 "county"
+1983              ','
+1984                 "pqi_rate_2023"
+1985              ','
+1986                 "pqi_expected_2023"
+1987              ','
+1988                 "oe_ratio"
+1989              ','
+1990                 "doctor_pct_2022"
+1991              ','
+1992                 "doctor_ci"
+1993              ','
+1994                 "insured_pct_2022"
+1995              ','
+1996                 "insured_ci"
+1997              ;
+1998            end;
+1999          set  LIB.BOROUGH_CONTEXT   end=EFIEOD;
+2000              format borough $14. ;
+2001              format county $20. ;
+2002              format pqi_rate_2023 best12. ;
+2003              format pqi_expected_2023 best12. ;
+2004              format oe_ratio best12. ;
+2005              format doctor_pct_2022 $75. ;
+2006              format doctor_ci $75. ;
+2007              format insured_pct_2022 $75. ;
+2008              format insured_ci $75. ;
+2009            do;
+2010              EFIOUT + 1;
+2011              put borough $ @;
+2012              put county $ @;
+2013              put pqi_rate_2023 @;
+2014              put pqi_expected_2023 @;
+2015              put oe_ratio @;
+2016              put doctor_pct_2022 $ @;
+2017              put doctor_ci $ @;
+2018              put insured_pct_2022 $ @;
+2019              put insured_ci $ ;
+2020              ;
+2021            end;
+2022           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2023           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2024           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/borough_context.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/borough_context.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:50
+
+NOTE: 6 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/borough_context.csv'.
+      The minimum record length was 79.
+129                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+      The maximum record length was 109.
+NOTE: There were 5 observations read from the data set LIB.BOROUGH_CONTEXT.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9278.62k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1141  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+5 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/borough_context.csv from LIB.BOROUGH_CONTEXT.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/borough_context.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9278.62k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1141  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        53
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           48
+      
+
+2025      +%to_csv(work.recon_h,  qa_hospital_reconciliation)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2026        /**********************************************************************
+2027        *   PRODUCT:   SAS
+2028        *   VERSION:   9.4
+2029        *   CREATOR:   External File Interface
+2030        *   DATE:      22DEC26
+2031        *   DESC:      Generated SAS Datastep Code
+2032        *   TEMPLATE SOURCE:  (None Specified.)
+2033        ***********************************************************************/
+2034           data _null_;
+2035           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+2036           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2037           file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_hospital_reconciliation.csv' delimiter=',' DSD DROPOVER
+2037     ! lrecl=32767;
+2038           if _n_ = 1 then        /* write column names or labels */
+130                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+2039            do;
+2040              put
+2041                 "facility_id"
+2042              ','
+2043                 "hospital_name"
+2044              ','
+2045                 "hsa"
+2046              ','
+2047                 "hospital_county"
+2048              ','
+2049                 "state_total"
+2050              ','
+2051                 "row_total"
+2052              ','
+2053                 "gap"
+2054              ','
+2055                 "gap_pct"
+2056              ','
+2057                 "result"
+2058              ','
+2059                 "reason"
+2060              ;
+2061            end;
+2062          set  WORK.RECON_H   end=EFIEOD;
+2063              format facility_id best12. ;
+2064              format hospital_name $112. ;
+2065              format hsa $20. ;
+2066              format hospital_county $15. ;
+2067              format state_total best12. ;
+2068              format row_total best12. ;
+2069              format gap best12. ;
+2070              format gap_pct best12. ;
+2071              format result $28. ;
+2072              format reason $150. ;
+2073            do;
+2074              EFIOUT + 1;
+2075              put facility_id @;
+2076              put hospital_name $ @;
+2077              put hsa $ @;
+2078              put hospital_county $ @;
+2079              put state_total @;
+2080              put row_total @;
+2081              put gap @;
+2082              put gap_pct @;
+2083              put result $ @;
+2084              put reason $ ;
+2085              ;
+2086            end;
+2087           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2088           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2089           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_hospital_reconciliation.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/qa_hospital_reconciliation.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:50
+
+131                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+NOTE: 214 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_hospital_reconciliation.csv'.
+      The minimum record length was 75.
+      The maximum record length was 247.
+NOTE: There were 213 observations read from the data set WORK.RECON_H.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9256.96k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1142  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           72
+      
+
+213 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/qa_hospital_reconciliation.csv from WORK.RECON_H.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/qa_hospital_reconciliation.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9256.96k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1142  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        49
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           96
+      
+
+2090      +%to_csv(work.recon_t,     qa_reconciliation_total)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2091        /**********************************************************************
+2092        *   PRODUCT:   SAS
+2093        *   VERSION:   9.4
+2094        *   CREATOR:   External File Interface
+2095        *   DATE:      22DEC26
+2096        *   DESC:      Generated SAS Datastep Code
+2097        *   TEMPLATE SOURCE:  (None Specified.)
+2098        ***********************************************************************/
+2099           data _null_;
+2100           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+2101           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2102           file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_reconciliation_total.csv' delimiter=',' DSD DROPOVER
+132                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+2102     ! lrecl=32767;
+2103           if _n_ = 1 then        /* write column names or labels */
+2104            do;
+2105              put
+2106                 "state_total"
+2107              ','
+2108                 "rows_with_id"
+2109              ','
+2110                 "rows_without_id"
+2111              ','
+2112                 "all_rows"
+2113              ','
+2114                 "gap"
+2115              ','
+2116                 "gap_pct"
+2117              ;
+2118            end;
+2119          set  WORK.RECON_T   end=EFIEOD;
+2120              format state_total best12. ;
+2121              format rows_with_id best12. ;
+2122              format rows_without_id best12. ;
+2123              format all_rows best12. ;
+2124              format gap best12. ;
+2125              format gap_pct best12. ;
+2126            do;
+2127              EFIOUT + 1;
+2128              put state_total @;
+2129              put rows_with_id @;
+2130              put rows_without_id @;
+2131              put all_rows @;
+2132              put gap @;
+2133              put gap_pct ;
+2134              ;
+2135            end;
+2136           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2137           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2138           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_reconciliation_total.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/qa_reconciliation_total.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:50
+
+NOTE: 2 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_reconciliation_total.csv'.
+      The minimum record length was 44.
+      The maximum record length was 61.
+NOTE: There were 1 observations read from the data set WORK.RECON_T.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9194.92k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1143  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+133                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+1 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/qa_reconciliation_total.csv from WORK.RECON_T.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/qa_reconciliation_total.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              9194.92k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1143  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        48
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+2139      +%to_csv(lib.trap_log,        qa_trap_log)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2140        /**********************************************************************
+2141        *   PRODUCT:   SAS
+2142        *   VERSION:   9.4
+2143        *   CREATOR:   External File Interface
+2144        *   DATE:      22DEC26
+2145        *   DESC:      Generated SAS Datastep Code
+2146        *   TEMPLATE SOURCE:  (None Specified.)
+2147        ***********************************************************************/
+2148           data _null_;
+2149           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+2150           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2151           file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_trap_log.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+2152           if _n_ = 1 then        /* write column names or labels */
+2153            do;
+2154              put
+2155                 "trap"
+2156              ','
+2157                 "rows"
+2158              ','
+2159                 "fix"
+2160              ;
+2161            end;
+2162          set  LIB.TRAP_LOG   end=EFIEOD;
+2163              format trap $110. ;
+2164              format rows best12. ;
+2165              format fix $160. ;
+134                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+2166            do;
+2167              EFIOUT + 1;
+2168              put trap $ @;
+2169              put rows @;
+2170              put fix $ ;
+2171              ;
+2172            end;
+2173           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2174           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2175           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_trap_log.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/qa_trap_log.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:50
+
+NOTE: 11 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_trap_log.csv'.
+      The minimum record length was 13.
+      The maximum record length was 143.
+NOTE: There were 10 observations read from the data set LIB.TRAP_LOG.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9222.84k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1144  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+10 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/qa_trap_log.csv from LIB.TRAP_LOG.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/qa_trap_log.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9222.84k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1144  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        54
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           40
+      
+135                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+
+2176      +%to_csv(lib.version_by_year, qa_version_by_year)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2177        /**********************************************************************
+2178        *   PRODUCT:   SAS
+2179        *   VERSION:   9.4
+2180        *   CREATOR:   External File Interface
+2181        *   DATE:      22DEC26
+2182        *   DESC:      Generated SAS Datastep Code
+2183        *   TEMPLATE SOURCE:  (None Specified.)
+2184        ***********************************************************************/
+2185           data _null_;
+2186           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+2187           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2188           file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_version_by_year.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+2189           if _n_ = 1 then        /* write column names or labels */
+2190            do;
+2191              put
+2192                 "year"
+2193              ','
+2194                 "version"
+2195              ','
+2196                 "zips"
+2197              ','
+2198                 "measures"
+2199              ','
+2200                 "rows"
+2201              ;
+2202            end;
+2203          set  LIB.VERSION_BY_YEAR   end=EFIEOD;
+2204              format year best12. ;
+2205              format version $8. ;
+2206              format zips best12. ;
+2207              format measures best12. ;
+2208              format rows best12. ;
+2209            do;
+2210              EFIOUT + 1;
+2211              put year @;
+2212              put version $ @;
+2213              put zips @;
+2214              put measures @;
+2215              put rows ;
+2216              ;
+2217            end;
+2218           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2219           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2220           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_version_by_year.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/qa_version_by_year.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:50
+
+NOTE: 16 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_version_by_year.csv'.
+      The minimum record length was 22.
+136                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+      The maximum record length was 31.
+NOTE: There were 15 observations read from the data set LIB.VERSION_BY_YEAR.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9194.92k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1145  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+15 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/qa_version_by_year.csv from LIB.VERSION_BY_YEAR.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/qa_version_by_year.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              9194.92k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1145  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        54
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+2221      +%to_csv(lib.zip_no_population, qa_zip_no_population)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2222        /**********************************************************************
+2223        *   PRODUCT:   SAS
+2224        *   VERSION:   9.4
+2225        *   CREATOR:   External File Interface
+2226        *   DATE:      22DEC26
+2227        *   DESC:      Generated SAS Datastep Code
+2228        *   TEMPLATE SOURCE:  (None Specified.)
+2229        ***********************************************************************/
+2230           data _null_;
+2231           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+2232           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2233           file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_zip_no_population.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+2234           if _n_ = 1 then        /* write column names or labels */
+2235            do;
+137                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+2236              put
+2237                 "zip"
+2238              ;
+2239            end;
+2240          set  LIB.ZIP_NO_POPULATION   end=EFIEOD;
+2241              format zip $10. ;
+2242            do;
+2243              EFIOUT + 1;
+2244              put zip $ ;
+2245              ;
+2246            end;
+2247           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2248           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2249           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_zip_no_population.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/qa_zip_no_population.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:50
+
+NOTE: 3 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_zip_no_population.csv'.
+      The minimum record length was 3.
+      The maximum record length was 5.
+NOTE: There were 2 observations read from the data set LIB.ZIP_NO_POPULATION.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9024.89k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1146  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+2 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/qa_zip_no_population.csv from LIB.ZIP_NO_POPULATION.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/qa_zip_no_population.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              9039.95k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1146  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        54
+138                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+2250      +%to_csv(work.ccheck,     qa_count_check)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2251        /**********************************************************************
+2252        *   PRODUCT:   SAS
+2253        *   VERSION:   9.4
+2254        *   CREATOR:   External File Interface
+2255        *   DATE:      22DEC26
+2256        *   DESC:      Generated SAS Datastep Code
+2257        *   TEMPLATE SOURCE:  (None Specified.)
+2258        ***********************************************************************/
+2259           data _null_;
+2260           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+2261           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2262           file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_count_check.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+2263           if _n_ = 1 then        /* write column names or labels */
+2264            do;
+2265              put
+2266                 "approx_stays"
+2267              ','
+2268                 "adults"
+2269              ','
+2270                 "rebuilt_rate"
+2271              ','
+2272                 "published_rate"
+2273              ','
+2274                 "difference"
+2275              ;
+2276            end;
+2277          set  WORK.CCHECK   end=EFIEOD;
+2278              format approx_stays best12. ;
+2279              format adults best12. ;
+2280              format rebuilt_rate best12. ;
+2281              format published_rate best12. ;
+2282              format difference best12. ;
+2283            do;
+2284              EFIOUT + 1;
+2285              put approx_stays @;
+2286              put adults @;
+2287              put rebuilt_rate @;
+2288              put published_rate @;
+2289              put difference ;
+2290              ;
+2291            end;
+2292           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2293           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2294           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_count_check.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/qa_count_check.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+139                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+      Last Modified=21Dec2026:22:58:50
+
+NOTE: 2 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_count_check.csv'.
+      The minimum record length was 44.
+      The maximum record length was 58.
+NOTE: There were 1 observations read from the data set WORK.CCHECK.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9192.21k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1147  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+1 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/qa_count_check.csv from WORK.CCHECK.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/qa_count_check.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9192.21k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1147  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        49
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+2295      +%to_csv(lib.suppression_log, qa_suppression_log)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2296        /**********************************************************************
+2297        *   PRODUCT:   SAS
+2298        *   VERSION:   9.4
+2299        *   CREATOR:   External File Interface
+2300        *   DATE:      22DEC26
+2301        *   DESC:      Generated SAS Datastep Code
+2302        *   TEMPLATE SOURCE:  (None Specified.)
+2303        ***********************************************************************/
+2304           data _null_;
+2305           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+140                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+2306           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2307           file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_suppression_log.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+2308           if _n_ = 1 then        /* write column names or labels */
+2309            do;
+2310              put
+2311                 "table_name"
+2312              ','
+2313                 "cell"
+2314              ','
+2315                 "rule"
+2316              ;
+2317            end;
+2318          set  LIB.SUPPRESSION_LOG   end=EFIEOD;
+2319              format table_name $32. ;
+2320              format cell $200. ;
+2321              format rule $40. ;
+2322            do;
+2323              EFIOUT + 1;
+2324              put table_name $ @;
+2325              put cell $ @;
+2326              put rule $ ;
+2327              ;
+2328            end;
+2329           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2330           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2331           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_suppression_log.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/qa_suppression_log.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:50
+
+NOTE: 10260 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_suppression_log.csv'.
+      The minimum record length was 20.
+      The maximum record length was 120.
+NOTE: There were 10259 observations read from the data set LIB.SUPPRESSION_LOG.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9861.89k
+      OS Memory           37800.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1148  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     107
+      Page Swaps                        0
+      Voluntary Context Switches        32
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           912
+      
+
+10259 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/qa_suppression_log.csv from LIB.SUPPRESSION_LOG.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/qa_suppression_log.csv" file was successfully created.
+141                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.04 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.00 seconds
+      memory              9861.89k
+      OS Memory           38060.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1148  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     1063
+      Page Swaps                        0
+      Voluntary Context Switches        77
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           936
+      
+
+2332      +%to_csv(lib.x_top10,           top10_rates_2023)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2333        /**********************************************************************
+2334        *   PRODUCT:   SAS
+2335        *   VERSION:   9.4
+2336        *   CREATOR:   External File Interface
+2337        *   DATE:      22DEC26
+2338        *   DESC:      Generated SAS Datastep Code
+2339        *   TEMPLATE SOURCE:  (None Specified.)
+2340        ***********************************************************************/
+2341           data _null_;
+2342           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+2343           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2344           file '/home/uXXXXXXXX/ny-preventable-stays/exports/top10_rates_2023.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+2345           if _n_ = 1 then        /* write column names or labels */
+2346            do;
+2347              put
+2348                 "year"
+2349              ','
+2350                 "version"
+2351              ','
+2352                 "zip"
+2353              ','
+2354                 "pqi"
+2355              ','
+2356                 "observed"
+2357              ','
+2358                 "expected"
+2359              ','
+2360                 "oe_ratio"
+2361              ','
+2362                 "county"
+2363              ','
+2364                 "pop18"
+2365              ','
+2366                 "pop18_39"
+2367              ','
+2368                 "pop40"
+2369              ','
+142                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+2370                 "region"
+2371              ','
+2372                 "borough"
+2373              ','
+2374                 "pop"
+2375              ','
+2376                 "approx_obs"
+2377              ','
+2378                 "approx_exp"
+2379              ','
+2380                 "funnel_ratio"
+2381              ','
+2382                 "lo998"
+2383              ','
+2384                 "lo95"
+2385              ','
+2386                 "hi95"
+2387              ','
+2388                 "hi998"
+2389              ','
+2390                 "status"
+2391              ','
+2392                 "z"
+2393              ','
+2394                 "sample_note"
+2395              ','
+2396                 "phi"
+2397              ','
+2398                 "zips_tested"
+2399              ','
+2400                 "z_adj"
+2401              ','
+2402                 "status_adj"
+2403              ','
+2404                 "suppressed"
+2405              ','
+2406                 "reliability"
+2407              ;
+2408            end;
+2409          set  LIB.X_TOP10   end=EFIEOD;
+2410              format year best12. ;
+2411              format version $8. ;
+2412              format zip $10. ;
+2413              format pqi $8. ;
+2414              format observed best12. ;
+2415              format expected best12. ;
+2416              format oe_ratio best12. ;
+2417              format county $20. ;
+2418              format pop18 best12. ;
+2419              format pop18_39 best12. ;
+2420              format pop40 best12. ;
+2421              format region $20. ;
+2422              format borough $14. ;
+2423              format pop best12. ;
+2424              format approx_obs best12. ;
+2425              format approx_exp best12. ;
+2426              format funnel_ratio best12. ;
+2427              format lo998 best12. ;
+143                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+2428              format lo95 best12. ;
+2429              format hi95 best12. ;
+2430              format hi998 best12. ;
+2431              format status fstatus21. ;
+2432              format z best12. ;
+2433              format sample_note $36. ;
+2434              format phi best12. ;
+2435              format zips_tested best12. ;
+2436              format z_adj best12. ;
+2437              format status_adj fstatus21. ;
+2438              format suppressed best12. ;
+2439              format reliability $12. ;
+2440            do;
+2441              EFIOUT + 1;
+2442              put year @;
+2443              put version $ @;
+2444              put zip $ @;
+2445              put pqi $ @;
+2446              put observed @;
+2447              put expected @;
+2448              put oe_ratio @;
+2449              put county $ @;
+2450              put pop18 @;
+2451              put pop18_39 @;
+2452              put pop40 @;
+2453              put region $ @;
+2454              put borough $ @;
+2455              put pop @;
+2456              put approx_obs @;
+2457              put approx_exp @;
+2458              put funnel_ratio @;
+2459              put lo998 @;
+2460              put lo95 @;
+2461              put hi95 @;
+2462              put hi998 @;
+2463              put status @;
+2464              put z @;
+2465              put sample_note $ @;
+2466              put phi @;
+2467              put zips_tested @;
+2468              put z_adj @;
+2469              put status_adj @;
+2470              put suppressed @;
+2471              put reliability $ ;
+2472              ;
+2473            end;
+2474           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2475           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2476           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/top10_rates_2023.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/top10_rates_2023.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:50
+
+NOTE: 11 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/top10_rates_2023.csv'.
+      The minimum record length was 228.
+144                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+      The maximum record length was 291.
+NOTE: There were 10 observations read from the data set LIB.X_TOP10.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9423.82k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1149  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+10 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/top10_rates_2023.csv from LIB.X_TOP10.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/top10_rates_2023.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              9423.82k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1149  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     743
+      Page Swaps                        0
+      Voluntary Context Switches        55
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           56
+      
+
+2477      +
+2478      +/* Row counts of every export, so the reports can prove they loaded it all */
+2479      +proc sql;
+2480      +  create table work.rc as select lowcase(memname) as table_name length=32, nobs as rows from dictionary.tables
+2481      +  where libname='LIB' and memtype='DATA' order by 1;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set WORK.RC increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table WORK.RC created, with 48 rows and 2 columns.
+
+2482      +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              6808.95k
+      OS Memory           38068.00k
+      Timestamp           12/22/2026 03:58:50 AM
+145                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+      Step Count                        1150  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     5086
+      Page Swaps                        0
+      Voluntary Context Switches        123
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+2483      +%to_csv(work.rc, qa_row_counts)
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2484        /**********************************************************************
+2485        *   PRODUCT:   SAS
+2486        *   VERSION:   9.4
+2487        *   CREATOR:   External File Interface
+2488        *   DATE:      22DEC26
+2489        *   DESC:      Generated SAS Datastep Code
+2490        *   TEMPLATE SOURCE:  (None Specified.)
+2491        ***********************************************************************/
+2492           data _null_;
+2493           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+2494           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2495           file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_row_counts.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+2496           if _n_ = 1 then        /* write column names or labels */
+2497            do;
+2498              put
+2499                 "table_name"
+2500              ','
+2501                 "rows"
+2502              ;
+2503            end;
+2504          set  WORK.RC   end=EFIEOD;
+2505              format table_name $32. ;
+2506              format rows best12. ;
+2507            do;
+2508              EFIOUT + 1;
+2509              put table_name $ @;
+2510              put rows ;
+2511              ;
+2512            end;
+2513           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2514           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2515           run;
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_row_counts.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/qa_row_counts.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:50
+
+NOTE: 49 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/qa_row_counts.csv'.
+      The minimum record length was 8.
+      The maximum record length was 24.
+NOTE: There were 48 observations read from the data set WORK.RC.
+NOTE: DATA statement used (Total process time):
+146                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9178.43k
+      OS Memory           37160.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1151  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+48 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/qa_row_counts.csv from WORK.RC.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/qa_row_counts.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              9180.96k
+      OS Memory           37420.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1151  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     759
+      Page Swaps                        0
+      Voluntary Context Switches        49
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           32
+      
+
+2516      +
+2517      +ods excel file="&out/ny_preventable_stays_tables.xlsx" options(sheet_interval='proc' embedded_titles='yes'
+2517     !+frozen_headers='on' autofilter='all');
+2518      +%macro sheet(ds, name, ttl);
+2519      +  ods excel options(sheet_name="&name"); title "&ttl"; proc print data=&ds noobs; run;
+2520      +%mend;
+2521      +%sheet(lib.x_area_rates,   Area rates,   Age-adjusted 2024 stays in seven diagnosis groups: approximation not the PQI)
+
+NOTE: There were 12 observations read from the data set LIB.X_AREA_RATES.
+NOTE: The PROCEDURE PRINT printed page 345.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.01 seconds
+      memory              2965.73k
+      OS Memory           36056.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1152  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     273
+      Page Swaps                        0
+147                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+      Voluntary Context Switches        7
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+2522      +%sheet(lib.x_condition,    By condition, 2024 stays by diagnosis group: approximation not the PQI)
+
+NOTE: There were 7 observations read from the data set LIB.X_CONDITION.
+NOTE: The PROCEDURE PRINT printed page 346.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              850.82k
+      OS Memory           36312.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1153  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     97
+      Page Swaps                        0
+      Voluntary Context Switches        6
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           24
+      
+
+2523      +%sheet(lib.x_region,       By region,    2024 stays by hospital region: approximation not the PQI)
+
+NOTE: There were 9 observations read from the data set LIB.X_REGION.
+NOTE: The PROCEDURE PRINT printed page 347.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              952.31k
+      OS Memory           36312.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1154  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     94
+      Page Swaps                        0
+      Voluntary Context Switches        6
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           24
+      
+
+2524      +%sheet(lib.x_payer,        By payer,     2024 stays by first-listed payer: approximation not the PQI)
+
+NOTE: There were 6 observations read from the data set LIB.X_PAYER.
+NOTE: The PROCEDURE PRINT printed page 348.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              846.35k
+      OS Memory           36312.00k
+148                                                        The SAS System                      Monday, December 21, 2026 10:58:50 PM
+
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1155  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     80
+      Page Swaps                        0
+      Voluntary Context Switches        6
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           24
+      
+
+2525      +%sheet(lib.borough_context,Boroughs,     Borough rates beside published access estimates: context not cause)
+
+NOTE: There were 5 observations read from the data set LIB.BOROUGH_CONTEXT.
+NOTE: The PROCEDURE PRINT printed page 349.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              853.03k
+      OS Memory           36312.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1156  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     66
+      Page Swaps                        0
+      Voluntary Context Switches        6
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           32
+      
+
+2526      +%sheet(lib.survey,         Survey,       Community Health Survey 2020: weighted estimates)
+
+NOTE: There were 20 observations read from the data set LIB.SURVEY.
+NOTE: The PROCEDURE PRINT printed page 350.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.04 seconds
+      user cpu time       0.04 seconds
+      system cpu time     0.00 seconds
+      memory              1396.59k
+      OS Memory           36824.00k
+      Timestamp           12/22/2026 03:58:50 AM
+      Step Count                        1157  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     173
+      Page Swaps                        0
+      Voluntary Context Switches        6
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           24
+      
+
+2527      +%sheet(lib.recon_hospital, Gate 1,       Hospital totals against the state facility table)
+
+NOTE: There were 213 observations read from the data set LIB.RECON_HOSPITAL.
+NOTE: The PROCEDURE PRINT printed pages 351-362.
+NOTE: PROCEDURE PRINT used (Total process time):
+149                                                        The SAS System                      Monday, December 21, 2026 10:58:51 PM
+
+      real time           0.48 seconds
+      user cpu time       0.47 seconds
+      system cpu time     0.01 seconds
+      memory              11463.98k
+      OS Memory           49112.00k
+      Timestamp           12/22/2026 03:58:51 AM
+      Step Count                        1158  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     2820
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           208
+      
+
+2528      +%sheet(lib.trap_log,       Data traps,   Data traps found and fixed)
+
+NOTE: There were 10 observations read from the data set LIB.TRAP_LOG.
+NOTE: The PROCEDURE PRINT printed page 363.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              698.42k
+      OS Memory           40408.00k
+      Timestamp           12/22/2026 03:58:51 AM
+      Step Count                        1159  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     80
+      Page Swaps                        0
+      Voluntary Context Switches        6
+      Involuntary Context Switches      2
+      Block Input Operations            0
+      Block Output Operations           192
+      
+
+2529      +ods excel close;
+NOTE: Writing EXCEL file: /home/uXXXXXXXX/ny-preventable-stays/exports/ny_preventable_stays_tables.xlsx
+2530      +title;
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.

@@ -1,0 +1,159 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              357.07k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:56:11 AM
+      Step Count                        942  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     16
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/00_setup.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/00_setup.sas.
+103       +/*---------------------------------------------------------------------------
+104       +  00_setup.sas   Folders, options, formats and shared macros
+105       +  Project: Preventable NY. Independent work on public data; not a product of
+106       +  any government agency.
+107       +---------------------------------------------------------------------------*/
+108       +%macro set_root;
+109       +  %global root;
+110       +  %if %superq(root)= %then %let root=%sysget(HOME)/ny-preventable-stays;
+111       +%mend;
+112       +%set_root
+113       +
+114       +options dlcreatedir nofmterr validvarname=v7 msglevel=i compress=yes mergenoby=warn;
+115       +libname lib   "&root/data";
+NOTE: Libref LIB was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/data
+116       +libname chs   "&root/raw";
+NOTE: Libref CHS was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/raw
+117       +filename raw  "&root/raw";
+118       +%global out mincell minrate ratio_year drgs;   /* global, so every step sees them */
+119       +%let out=&root/exports;
+120       +libname mk1 "&root/exports";
+NOTE: Libref MK1 was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/exports
+120      !+                             libname mk1 clear;
+NOTE: Libref MK1 has been deassigned.
+2                                                          The SAS System                      Monday, December 21, 2026 10:56:11 PM
+
+121       +libname mk2 "&root/raw";
+NOTE: Libref MK2 refers to the same physical library as CHS.
+NOTE: Libref MK2 was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/raw
+121      !+                             libname mk2 clear;
+NOTE: Libref MK2 has been deassigned.
+122       +
+123       +/* Reporting rules, stated once and used everywhere.
+124       +   MINCELL : counts of 1 to 10 are suppressed (CMS cell-size policy, which the
+125       +             SPARCS Mandatory Publication Guidelines, Aug 2025, tell users to follow)
+126       +   MINRATE : rates resting on fewer than 20 events are marked unreliable
+127       +             (NYSDOH "Rates Based on Small Numbers"; RSE is about 22% at 20)      */
+128       +%let mincell=10;
+129       +%let minrate=20;
+130       +%let ratio_year=2023;
+131       +%let drgs='139','140','141','194','199','420','463';
+132       +
+133       +proc format;
+134       +  /* county of residence or hospital -> state Health Service Area */
+135       +  value $region
+136       +    'Bronx','Kings','New York','Queens','Richmond'                       ='New York City'
+137       +    'Nassau','Suffolk'                                                   ='Long Island'
+138       +    'Dutchess','Orange','Putnam','Rockland','Sullivan','Ulster',
+139       +    'Westchester'                                                        ='Hudson Valley'
+140       +    'Albany','Clinton','Columbia','Delaware','Essex','Franklin','Fulton',
+141       +    'Greene','Hamilton','Montgomery','Otsego','Rensselaer','Saratoga',
+142       +    'Schenectady','Schoharie','Warren','Washington'                      ='Capital/Adirondacks'
+143       +    'Cayuga','Cortland','Herkimer','Jefferson','Lewis','Madison','Oneida',
+144       +    'Onondaga','Oswego','St Lawrence','Tompkins'                         ='Central NY'
+145       +    'Chemung','Livingston','Monroe','Ontario','Schuyler','Seneca',
+146       +    'Steuben','Wayne','Yates'                                            ='Finger Lakes'
+147       +    'Broome','Chenango','Tioga'                                          ='Southern Tier'
+148       +    'Allegany','Cattaraugus','Chautauqua','Erie','Genesee','Niagara',
+149       +    'Orleans','Wyoming'                                                  ='Western NY'
+150       +    other                                                                ='Unassigned';
+NOTE: Format $REGION is already on the library WORK.FORMATS.
+NOTE: Format $REGION has been output.
+151       +  value $borough
+152       +    'Bronx'='Bronx' 'Kings'='Brooklyn' 'New York'='Manhattan'
+153       +    'Queens'='Queens' 'Richmond'='Staten Island' other=' ';
+NOTE: Format $BOROUGH is already on the library WORK.FORMATS.
+NOTE: Format $BOROUGH has been output.
+154       +  value $pqiname
+155       +    'PQI_01'='Diabetes, short-term complications'
+156       +    'PQI_03'='Diabetes, long-term complications'
+157       +    'PQI_05'='COPD or asthma, age 40+'
+158       +    'PQI_07'='Hypertension'
+159       +    'PQI_08'='Heart failure'
+160       +    'PQI_10'='Dehydration (retired 2018)'
+161       +    'PQI_11'='Bacterial pneumonia'
+162       +    'PQI_12'='Urinary tract infection'
+163       +    'PQI_13'='Angina without procedure (retired 2015)'
+164       +    'PQI_14'='Uncontrolled diabetes'
+165       +    'PQI_15'='Asthma, age 18-39'
+166       +    'PQI_16'='Lower-extremity amputation, diabetes'
+167       +    'PQI_90'='Overall composite'
+168       +    'PQI_91'='Acute composite'
+3                                                          The SAS System                      Monday, December 21, 2026 10:56:11 PM
+
+169       +    'PQI_92'='Chronic composite'
+170       +    'PQI_S01'='All diabetes composite'
+171       +    'PQI_S02'='All circulatory composite'
+172       +    'PQI_S03'='All respiratory composite';
+NOTE: Format $PQINAME is already on the library WORK.FORMATS.
+NOTE: Format $PQINAME has been output.
+173       +  value $drggrp
+174       +    '139'='Pneumonia' '140'='COPD' '141'='Asthma' '194'='Heart failure'
+175       +    '199'='Hypertension' '420'='Diabetes' '463'='Kidney and urinary tract infection';
+NOTE: Format $DRGGRP is already on the library WORK.FORMATS.
+NOTE: Format $DRGGRP has been output.
+176       +  value $payer
+177       +    'Medicare'='Medicare' 'Medicaid'='Medicaid'
+178       +    'Private Health Insurance','Blue Cross/Blue Shield',
+179       +    'Managed Care, Unspecified'='Commercial'
+180       +    'Self-Pay'='Self-pay' ' '='Unknown' other='Other';
+NOTE: Format $PAYER is already on the library WORK.FORMATS.
+NOTE: Format $PAYER has been output.
+181       +  value fstatus
+182       +    1='Above the 99.8% limit' 2='Above the 95% limit' 3='Within the limits'
+183       +    4='Below the 95% limit'   5='Below the 99.8% limit' 9='Not tested';
+NOTE: Format FSTATUS is already on the library WORK.FORMATS.
+NOTE: Format FSTATUS has been output.
+184       +run;
+
+NOTE: PROCEDURE FORMAT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              127.46k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:56:11 AM
+      Step Count                        943  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           64
+      
+
+185       +
+186       +/* CSV export with a row count written to the log */
+187       +%macro to_csv(data, file);
+188       +  proc export data=&data outfile="&out/&file..csv" dbms=csv replace; run;
+189       +%mend;
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.

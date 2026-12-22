@@ -1,0 +1,1056 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              356.18k
+      OS Memory           32944.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1055  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     16
+      Page Swaps                        0
+      Voluntary Context Switches        10
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/06_survey.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/06_survey.sas.
+697       +/*---------------------------------------------------------------------------
+698       +  06_survey.sas   Access to care, NYC Community Health Survey 2020
+699       +
+700       +  The codebook lists BOROUGH as available only with a Data Use Agreement, and
+701       +  the public file does not contain it. So the microdata are analyzed citywide
+702       +  by household poverty, and the borough figures come from the
+703       +  Health Department's own published estimates (2022). Borough is not inferred
+704       +  from the sampling strata.
+705       +---------------------------------------------------------------------------*/
+706       +proc format;
+61                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+707       +  value povf 1='Income under 200% of poverty' 2='Income 200% to 399%' 3='Income 400% or more';
+NOTE: Format POVF is already on the library WORK.FORMATS.
+NOTE: Format POVF has been output.
+708       +run;
+
+NOTE: PROCEDURE FORMAT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              105.39k
+      OS Memory           32944.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1056  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+709       +proc sort data=chs.chs2020_public out=work.chs; by strata; run;
+INFO: Data file CHS.CHS2020_PUBLIC.DATA is in a format that is native to another host, or the file encoding does not match the 
+session encoding. Cross Environment Data Access will be used, which might require additional CPU resources and might reduce 
+performance.
+
+NOTE: There were 8781 observations read from the data set CHS.CHS2020_PUBLIC.
+NOTE: SAS sort was used.
+NOTE: The data set WORK.CHS has 8781 observations and 142 variables.
+NOTE: Compressing data set WORK.CHS decreased size by 45.45 percent. 
+      Compressed is 42 pages; un-compressed would require 77 pages.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.11 seconds
+      user cpu time       0.10 seconds
+      system cpu time     0.02 seconds
+      memory              12879.78k
+      OS Memory           44772.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1057  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     2904
+      Page Swaps                        0
+      Voluntary Context Switches        17
+      Involuntary Context Switches      2
+      Block Input Operations            0
+      Block Output Operations           10776
+      
+
+710       +title "Check: 8,781 adults, 142 variables";
+711       +proc contents data=work.chs short; run;
+
+NOTE: PROCEDURE CONTENTS used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              2595.82k
+      OS Memory           34232.00k
+62                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1058  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     278
+      Page Swaps                        0
+      Voluntary Context Switches        3
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+NOTE: The PROCEDURE CONTENTS printed page 329.
+
+712       +proc freq data=work.chs; tables imputed_povgroup3 pcp20 insured didntgetcare20 diabetes20 toldhighbp20 / missing; run;
+
+NOTE: There were 8781 observations read from the data set WORK.CHS.
+NOTE: The PROCEDURE FREQ printed pages 330-331.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              2810.26k
+      OS Memory           34232.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1059  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     311
+      Page Swaps                        0
+      Voluntary Context Switches        12
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           264
+      
+
+713       +
+714       +/* All five questions were on both questionnaire versions, so the full-survey
+715       +   weight and strata apply; none carries the _q1 suffix.                       */
+716       +%macro svy(var, label);
+717       +  ods output CrossTabs=work.ct_&var OneWay=work.ow_&var;
+718       +  proc surveyfreq data=work.chs nosummary;
+719       +    strata strata; weight wt21_dual;
+720       +    tables &var / cl;
+721       +    tables imputed_povgroup3*&var / row cl;
+722       +  run;
+723       +  data work.s_&var;
+724       +    length measure $44 domain $30;
+725       +    set work.ow_&var(in=a rename=(Percent=pct StdErr=se LowerCL=lo UpperCL=hi) keep=&var Frequency Percent StdErr LowerCL
+725      !+ UpperCL)
+726       +        work.ct_&var(in=b rename=(RowPercent=pct RowStdErr=se RowLowerCL=lo RowUpperCL=hi)
+727       +                     keep=imputed_povgroup3 &var Frequency RowPercent RowStdErr RowLowerCL RowUpperCL);
+728       +    if &var in (1,2) and se ne . ;
+729       +    measure="&label"; level=&var;
+730       +    if a then domain='All adults'; else domain=put(imputed_povgroup3,povf.);
+731       +    if b and imputed_povgroup3=. then delete;
+732       +    n_level=Frequency;
+733       +    keep measure domain level pct se lo hi n_level;
+734       +  run;
+735       +  proc append base=work.svy_all data=work.s_&var force; run;
+736       +%mend;
+63                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+737       +proc datasets lib=work nolist; delete svy_all; quit;
+
+NOTE: Deleting WORK.SVY_ALL (memtype=DATA).
+NOTE: PROCEDURE DATASETS used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              431.51k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1060  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     48
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+738       +%svy(pcp20,          Has a personal doctor)
+
+NOTE: The data set WORK.OW_PCP20 has 3 observations and 11 variables.
+NOTE: Compressing data set WORK.OW_PCP20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK.CT_PCP20 has 12 observations and 17 variables.
+NOTE: Compressing data set WORK.CT_PCP20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The PROCEDURE SURVEYFREQ printed pages 332-333.
+NOTE: PROCEDURE SURVEYFREQ used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.04 seconds
+      system cpu time     0.00 seconds
+      memory              6776.62k
+      OS Memory           36292.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1061  Switch Count  4
+      Page Faults                       0
+      Page Reclaims                     703
+      Page Swaps                        0
+      Voluntary Context Switches        32
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1048
+      
+
+
+NOTE: Format YESNO was not found or could not be loaded.
+NOTE: Format POVGRP3F was not found or could not be loaded.
+NOTE: There were 3 observations read from the data set WORK.OW_PCP20.
+NOTE: There were 12 observations read from the data set WORK.CT_PCP20.
+NOTE: The data set WORK.S_PCP20 has 8 observations and 8 variables.
+NOTE: Compressing data set WORK.S_PCP20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+64                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+      memory              1580.17k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1062  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     146
+      Page Swaps                        0
+      Voluntary Context Switches        13
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+
+NOTE: Appending WORK.S_PCP20 to WORK.SVY_ALL.
+NOTE: BASE data set does not exist. DATA file is being copied to BASE file.
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+NOTE: There were 8 observations read from the data set WORK.S_PCP20.
+NOTE: The data set WORK.SVY_ALL has 8 observations and 8 variables.
+NOTE: Compressing data set WORK.SVY_ALL increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1217.98k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1063  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     146
+      Page Swaps                        0
+      Voluntary Context Switches        10
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           528
+      
+
+739       +%svy(insured,        Has health insurance)
+
+NOTE: The data set WORK.OW_INSURED has 3 observations and 11 variables.
+NOTE: Compressing data set WORK.OW_INSURED increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK.CT_INSURED has 12 observations and 17 variables.
+NOTE: Compressing data set WORK.CT_INSURED increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The PROCEDURE SURVEYFREQ printed pages 334-335.
+NOTE: PROCEDURE SURVEYFREQ used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.04 seconds
+      system cpu time     0.01 seconds
+      memory              6663.20k
+      OS Memory           36292.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1064  Switch Count  4
+      Page Faults                       0
+      Page Reclaims                     703
+65                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+      Page Swaps                        0
+      Voluntary Context Switches        29
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+
+NOTE: Format YESNO was not found or could not be loaded.
+NOTE: Format POVGRP3F was not found or could not be loaded.
+NOTE: There were 3 observations read from the data set WORK.OW_INSURED.
+NOTE: There were 12 observations read from the data set WORK.CT_INSURED.
+NOTE: The data set WORK.S_INSURED has 8 observations and 8 variables.
+NOTE: Compressing data set WORK.S_INSURED increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1578.10k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1065  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     146
+      Page Swaps                        0
+      Voluntary Context Switches        13
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+
+NOTE: Appending WORK.S_INSURED to WORK.SVY_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:45 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:45 Finished updating BASE file
+ 
+NOTE: There were 8 observations read from the data set WORK.S_INSURED.
+NOTE: 8 observations added.
+NOTE: The data set WORK.SVY_ALL has 16 observations and 8 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1154.28k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1066  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+66                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+740       +%svy(didntgetcare20, Needed medical care but did not get it)
+
+NOTE: The data set WORK.OW_DIDNTGETCARE20 has 3 observations and 11 variables.
+NOTE: Compressing data set WORK.OW_DIDNTGETCARE20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK.CT_DIDNTGETCARE20 has 12 observations and 17 variables.
+NOTE: Compressing data set WORK.CT_DIDNTGETCARE20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The PROCEDURE SURVEYFREQ printed pages 336-337.
+NOTE: PROCEDURE SURVEYFREQ used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.01 seconds
+      memory              6782.46k
+      OS Memory           36292.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1067  Switch Count  4
+      Page Faults                       0
+      Page Reclaims                     703
+      Page Swaps                        0
+      Voluntary Context Switches        32
+      Involuntary Context Switches      3
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+
+NOTE: Format YESNO was not found or could not be loaded.
+NOTE: Format POVGRP3F was not found or could not be loaded.
+NOTE: There were 3 observations read from the data set WORK.OW_DIDNTGETCARE20.
+NOTE: There were 12 observations read from the data set WORK.CT_DIDNTGETCARE20.
+NOTE: The data set WORK.S_DIDNTGETCARE20 has 8 observations and 8 variables.
+NOTE: Compressing data set WORK.S_DIDNTGETCARE20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              1578.06k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1068  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     146
+      Page Swaps                        0
+      Voluntary Context Switches        13
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+
+67                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+NOTE: Appending WORK.S_DIDNTGETCARE20 to WORK.SVY_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:45 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:45 Finished updating BASE file
+ 
+NOTE: There were 8 observations read from the data set WORK.S_DIDNTGETCARE20.
+NOTE: 8 observations added.
+NOTE: The data set WORK.SVY_ALL has 24 observations and 8 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1154.28k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1069  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+741       +%svy(diabetes20,     Ever told they have diabetes)
+
+NOTE: The data set WORK.OW_DIABETES20 has 3 observations and 11 variables.
+NOTE: Compressing data set WORK.OW_DIABETES20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK.CT_DIABETES20 has 12 observations and 17 variables.
+NOTE: Compressing data set WORK.CT_DIABETES20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The PROCEDURE SURVEYFREQ printed pages 338-339.
+NOTE: PROCEDURE SURVEYFREQ used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.00 seconds
+      memory              6779.15k
+      OS Memory           36292.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1070  Switch Count  4
+      Page Faults                       0
+      Page Reclaims                     703
+      Page Swaps                        0
+      Voluntary Context Switches        26
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           1048
+      
+
+
+68                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+NOTE: Format YESNO was not found or could not be loaded.
+NOTE: Format POVGRP3F was not found or could not be loaded.
+NOTE: There were 3 observations read from the data set WORK.OW_DIABETES20.
+NOTE: There were 12 observations read from the data set WORK.CT_DIABETES20.
+NOTE: The data set WORK.S_DIABETES20 has 8 observations and 8 variables.
+NOTE: Compressing data set WORK.S_DIABETES20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              1580.45k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1071  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     146
+      Page Swaps                        0
+      Voluntary Context Switches        13
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+
+NOTE: Appending WORK.S_DIABETES20 to WORK.SVY_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:45 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:45 Finished updating BASE file
+ 
+NOTE: There were 8 observations read from the data set WORK.S_DIABETES20.
+NOTE: 8 observations added.
+NOTE: The data set WORK.SVY_ALL has 32 observations and 8 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1154.28k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1072  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+742       +%svy(toldhighbp20,   Ever told they have high blood pressure)
+
+69                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+NOTE: The data set WORK.OW_TOLDHIGHBP20 has 3 observations and 11 variables.
+NOTE: Compressing data set WORK.OW_TOLDHIGHBP20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK.CT_TOLDHIGHBP20 has 12 observations and 17 variables.
+NOTE: Compressing data set WORK.CT_TOLDHIGHBP20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The PROCEDURE SURVEYFREQ printed pages 340-341.
+NOTE: PROCEDURE SURVEYFREQ used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.01 seconds
+      memory              6773.82k
+      OS Memory           36292.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1073  Switch Count  4
+      Page Faults                       0
+      Page Reclaims                     703
+      Page Swaps                        0
+      Voluntary Context Switches        28
+      Involuntary Context Switches      3
+      Block Input Operations            0
+      Block Output Operations           1048
+      
+
+
+NOTE: Format YESNO was not found or could not be loaded.
+NOTE: Format POVGRP3F was not found or could not be loaded.
+NOTE: There were 3 observations read from the data set WORK.OW_TOLDHIGHBP20.
+NOTE: There were 12 observations read from the data set WORK.CT_TOLDHIGHBP20.
+NOTE: The data set WORK.S_TOLDHIGHBP20 has 8 observations and 8 variables.
+NOTE: Compressing data set WORK.S_TOLDHIGHBP20 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1578.43k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1074  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     146
+      Page Swaps                        0
+      Voluntary Context Switches        13
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+
+NOTE: Appending WORK.S_TOLDHIGHBP20 to WORK.SVY_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:45 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+70                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:45 Finished updating BASE file
+ 
+NOTE: There were 8 observations read from the data set WORK.S_TOLDHIGHBP20.
+NOTE: 8 observations added.
+NOTE: The data set WORK.SVY_ALL has 40 observations and 8 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1154.28k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1075  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+743       +
+744       +/* Reliability: Health Department flowchart, March 2017. Both levels of a yes/no
+745       +   question are checked and a problem in one is carried to the other.          */
+746       +proc sql;
+747       +  create table work.sv2 as
+748       +  select *, sum(n_level) as n, se/pct as rse, (hi-lo)/2 as half, hi-lo as band
+749       +  from work.svy_all group by measure, domain;
+NOTE: The query requires remerging summary statistics back with the original data.
+NOTE: Compressing data set WORK.SV2 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table WORK.SV2 created, with 40 rows and 12 columns.
+
+750       +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              5634.59k
+      OS Memory           38328.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1076  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     149
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           528
+      
+
+751       +data work.sv3; set work.sv2;
+752       +  if rse>=0.5 then flagnum=ifn(band<6,1,2);
+753       +  else if rse>=0.3 or n<50 or half>10 then flagnum=1;
+754       +  else flagnum=0;
+755       +run;
+71                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+
+NOTE: There were 40 observations read from the data set WORK.SV2.
+NOTE: The data set WORK.SV3 has 40 observations and 13 variables.
+NOTE: Compressing data set WORK.SV3 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.01 seconds
+      memory              1067.23k
+      OS Memory           33464.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1077  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     111
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+756       +proc sql;
+757       +  create table lib.survey as
+758       +  select measure, domain, n, pct, se, lo, hi, rse,
+759       +         case max(flagnum) when 0 then 'OK' when 1 then 'Interpret with caution' else 'Suppressed' end as reliability
+759      !+length=24, level
+760       +  from work.sv3 group by measure, domain;
+NOTE: The query requires remerging summary statistics back with the original data.
+NOTE: Compressing data set LIB.SURVEY increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table LIB.SURVEY created, with 40 rows and 10 columns.
+
+761       +  delete from lib.survey where level ne 1;
+NOTE: 20 rows were deleted from LIB.SURVEY.
+
+762       +  alter table lib.survey drop level;
+NOTE: Compressing data set LIB.SURVEY increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table LIB.SURVEY has been modified, with 9 columns.
+763       +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              5685.50k
+      OS Memory           38328.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1078  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     356
+      Page Swaps                        0
+      Voluntary Context Switches        87
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1328
+      
+
+72                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+764       +title "Community Health Survey 2020: weighted estimates";
+765       +proc print data=lib.survey noobs; format rse percent8.1 pct se lo hi 6.1; run;
+
+NOTE: There were 20 observations read from the data set LIB.SURVEY.
+NOTE: The PROCEDURE PRINT printed page 342.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              683.37k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1079  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        7
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+766       +
+767       +/* Published borough estimates, 2022 (Environment and Health Data Portal, CHS) */
+768       +%macro ehdp(id, measure_id, label);
+769       +  filename js "&root/raw/ehdp_&id..json";
+770       +  libname js json;
+771       +  data work.e_&id;
+772       +    length measure $44; measure="&label";
+773       +    /* the file is a set of parallel arrays, which the engine reads as one wide row each */
+774       +    set js.alldata(where=(P1 in ('MeasureID','GeoID','GeoType','TimePeriodID','Value','CI')));
+775       +  run;
+776       +  data work.e_&id; set work.e_&id; retain idx 0; if P2=' ' then delete;
+777       +    idx=input(compress(P2,,'kd'),best8.); run;
+778       +  proc sort data=work.e_&id; by idx; run;
+779       +  proc transpose data=work.e_&id out=work.t_&id(drop=_name_); by measure idx; id P1; var Value; run;
+780       +  proc append base=work.ehdp_all data=work.t_&id(where=(MeasureID="&measure_id" and TimePeriodID='296'
+781       +    and GeoType in ('Borough','Citywide'))) force; run;
+782       +  libname js clear;
+783       +%mend;
+784       +proc datasets lib=work nolist; delete ehdp_all; quit;
+
+NOTE: Deleting WORK.EHDP_ALL (memtype=DATA).
+NOTE: PROCEDURE DATASETS used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              431.51k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1080  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     48
+      Page Swaps                        0
+      Voluntary Context Switches        10
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+73                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+      
+
+785       +%ehdp(2151, 700, Has a personal doctor)
+NOTE: JSON data is only read once.  To read the JSON again, reassign the JSON LIBNAME.
+NOTE: Libref JS was successfully assigned as follows: 
+      Engine:        JSON 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/raw/ehdp_2151.json
+
+NOTE: There were 8082 observations read from the data set JS.ALLDATA.
+      WHERE P1 in ('CI', 'GeoID', 'GeoType', 'MeasureID', 'TimePeriodID', 'Value');
+NOTE: The data set WORK.E_2151 has 8082 observations and 6 variables.
+NOTE: Compressing data set WORK.E_2151 decreased size by 36.36 percent. 
+      Compressed is 7 pages; un-compressed would require 11 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              2440.29k
+      OS Memory           44520.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1081  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     194
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1800
+      
+
+
+NOTE: There were 8082 observations read from the data set WORK.E_2151.
+NOTE: The data set WORK.E_2151 has 8076 observations and 7 variables.
+NOTE: Compressing data set WORK.E_2151 decreased size by 36.36 percent. 
+      Compressed is 7 pages; un-compressed would require 11 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              2434.37k
+      OS Memory           44392.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1082  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     247
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1800
+      
+
+
+NOTE: There were 8076 observations read from the data set WORK.E_2151.
+NOTE: SAS sort was used.
+NOTE: The data set WORK.E_2151 has 8076 observations and 7 variables.
+NOTE: Compressing data set WORK.E_2151 decreased size by 36.36 percent. 
+      Compressed is 7 pages; un-compressed would require 11 pages.
+74                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              3739.03k
+      OS Memory           46456.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1083  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     595
+      Page Swaps                        0
+      Voluntary Context Switches        12
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           1800
+      
+
+
+NOTE: There were 8076 observations read from the data set WORK.E_2151.
+NOTE: The data set WORK.T_2151 has 1346 observations and 8 variables.
+NOTE: Compressing data set WORK.T_2151 decreased size by 66.67 percent. 
+      Compressed is 2 pages; un-compressed would require 6 pages.
+NOTE: PROCEDURE TRANSPOSE used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              3615.46k
+      OS Memory           46444.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1084  Switch Count  4
+      Page Faults                       0
+      Page Reclaims                     311
+      Page Swaps                        0
+      Voluntary Context Switches        20
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           784
+      
+
+
+NOTE: Appending WORK.T_2151 to WORK.EHDP_ALL.
+NOTE: BASE data set does not exist. DATA file is being copied to BASE file.
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+NOTE: There were 6 observations read from the data set WORK.T_2151.
+      WHERE (MeasureID='700') and (TimePeriodID='296') and GeoType in ('Borough', 'Citywide');
+NOTE: The data set WORK.EHDP_ALL has 6 observations and 8 variables.
+NOTE: Compressing data set WORK.EHDP_ALL increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1247.23k
+      OS Memory           44012.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1085  Switch Count  2
+      Page Faults                       0
+75                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+      Page Reclaims                     146
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           528
+      
+
+NOTE: Libref JS has been deassigned.
+786       +%ehdp(2132, 672, Has health insurance)
+NOTE: JSON data is only read once.  To read the JSON again, reassign the JSON LIBNAME.
+NOTE: Libref JS was successfully assigned as follows: 
+      Engine:        JSON 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/raw/ehdp_2132.json
+
+NOTE: There were 8814 observations read from the data set JS.ALLDATA.
+      WHERE P1 in ('CI', 'GeoID', 'GeoType', 'MeasureID', 'TimePeriodID', 'Value');
+NOTE: The data set WORK.E_2132 has 8814 observations and 6 variables.
+NOTE: Compressing data set WORK.E_2132 decreased size by 41.67 percent. 
+      Compressed is 7 pages; un-compressed would require 12 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              2439.96k
+      OS Memory           45336.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1086  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     202
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1800
+      
+
+
+NOTE: There were 8814 observations read from the data set WORK.E_2132.
+NOTE: The data set WORK.E_2132 has 8808 observations and 7 variables.
+NOTE: Compressing data set WORK.E_2132 decreased size by 41.67 percent. 
+      Compressed is 7 pages; un-compressed would require 12 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              2433.85k
+      OS Memory           45208.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1087  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     242
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1800
+      
+76                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+
+
+NOTE: There were 8808 observations read from the data set WORK.E_2132.
+NOTE: SAS sort was used.
+NOTE: The data set WORK.E_2132 has 8808 observations and 7 variables.
+NOTE: Compressing data set WORK.E_2132 decreased size by 41.67 percent. 
+      Compressed is 7 pages; un-compressed would require 12 pages.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              3738.96k
+      OS Memory           47272.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1088  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     630
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           1800
+      
+
+
+NOTE: There were 8808 observations read from the data set WORK.E_2132.
+NOTE: The data set WORK.T_2132 has 1468 observations and 8 variables.
+NOTE: Compressing data set WORK.T_2132 decreased size by 50.00 percent. 
+      Compressed is 3 pages; un-compressed would require 6 pages.
+NOTE: PROCEDURE TRANSPOSE used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              3614.84k
+      OS Memory           47260.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1089  Switch Count  4
+      Page Faults                       0
+      Page Reclaims                     312
+      Page Swaps                        0
+      Voluntary Context Switches        21
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           1048
+      
+
+
+NOTE: Appending WORK.T_2132 to WORK.EHDP_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:46 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:46 Finished updating BASE file
+ 
+77                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+NOTE: There were 6 observations read from the data set WORK.T_2132.
+      WHERE (MeasureID='672') and (TimePeriodID='296') and GeoType in ('Borough', 'Citywide');
+NOTE: 6 observations added.
+NOTE: The data set WORK.EHDP_ALL has 12 observations and 8 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1308.62k
+      OS Memory           44956.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1090  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     148
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+NOTE: Libref JS has been deassigned.
+787       +
+788       +proc sql;
+789       +  create table lib.borough_context as
+790       +  select b.borough, b.county, r.observed as pqi_rate_2023, r.expected as pqi_expected_2023, r.oe_ratio,
+791       +         d.Value as doctor_pct_2022, d.CI as doctor_ci, i.Value as insured_pct_2022, i.CI as insured_ci
+792       +  from (select distinct borough, county from lib.zip_dim where borough ne ' ') b
+793       +  left join lib.pqi_county r on r.county=b.county and r.pqi='PQI_90' and r.year=&ratio_year
+794       +  left join work.ehdp_all d on d.measure='Has a personal doctor' and d.GeoType='Borough'
+795       +       and d.GeoID=case b.county when 'Bronx' then '1' when 'Kings' then '2' when 'New York' then '3' when 'Queens' then
+795      !+'4' else '5' end
+796       +  left join work.ehdp_all i on i.measure='Has health insurance' and i.GeoType='Borough' and i.GeoID=d.GeoID
+797       +  order by oe_ratio desc;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set LIB.BOROUGH_CONTEXT increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table LIB.BOROUGH_CONTEXT created, with 5 rows and 9 columns.
+
+798       +  title "Borough rates beside published access estimates: context, not cause";
+799       +  select * from lib.borough_context;
+800       +quit;
+NOTE: The PROCEDURE SQL printed page 343.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              44275.34k
+      OS Memory           71896.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1091  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     825
+      Page Swaps                        0
+      Voluntary Context Switches        86
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           536
+78                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      
+
+801       +title;
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.

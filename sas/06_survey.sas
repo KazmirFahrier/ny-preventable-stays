@@ -80,7 +80,7 @@ proc print data=lib.survey noobs; format rse percent8.1 pct se lo hi 6.1; run;
   data work.e_&id; set work.e_&id; retain idx 0; if P2=' ' then delete;
     idx=input(compress(P2,,'kd'),best8.); run;
   proc sort data=work.e_&id; by idx; run;
-  proc transpose data=work.e_&id out=work.t_&id(drop=_name_ _label_); by measure idx; id P1; var Value; run;
+  proc transpose data=work.e_&id out=work.t_&id(drop=_name_); by measure idx; id P1; var Value; run;
   proc append base=work.ehdp_all data=work.t_&id(where=(MeasureID="&measure_id" and TimePeriodID='296'
     and GeoType in ('Borough','Citywide'))) force; run;
   libname js clear;

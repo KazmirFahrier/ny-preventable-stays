@@ -19,7 +19,7 @@
 %macro fetch_all;
   %local soda cols off;
   %let soda=https://health.data.ny.gov/resource;
-  %let cols=health_service_area,hospital_county,permanent_facility_id,facility_name,age_group,zip_code,gender,length_of_stay,type_of_admission,apr_drg_code,apr_drg_description,apr_severity_of_illness_code,payment_typology_1,total_charges,total_costs;
+  %let cols=%str(health_service_area,hospital_county,permanent_facility_id,facility_name,age_group,zip_code,gender,length_of_stay,type_of_admission,apr_drg_code,apr_drg_description,apr_severity_of_illness_code,payment_typology_1,total_charges,total_costs);
   %get(%nrstr(https://health.data.ny.gov/resource/5q8c-d6xq.csv?$limit=1000000&$order=:id), pqi_zip.csv)
   %get(%nrstr(https://health.data.ny.gov/resource/iqp6-vdi4.csv?$limit=1000000&$order=:id), pqi_county.csv)
   %get(%nrstr(https://health.data.ny.gov/resource/ivw2-k53g.csv?$limit=1000000&$order=:id&$where=discharge_year='2024'), facility.csv)
@@ -51,12 +51,13 @@
 /* --- State facility table, 2024 --------------------------------------- */
 data lib.facility_2024;
   infile raw("facility.csv") dsd firstobs=2 truncover lrecl=2000;
-  length hospital_name $112 fid_c $8 service $20 insurance $12 sex $8 dead $18 age $8;
+  length hospital_name $112 fid_c $8 service $20 insurance $12 sex $8 dead $18 age $8 alos_c $8;
   input hospital_name $ fid_c $ service $ insurance $ sex $ dead $ age $
-        discharge_year :4. discharges :best32. alos :best32. rank :best32.;
+        discharge_year :4. discharges :comma32. alos_c $ rank :comma32.;
   facility_id=input(fid_c, best8.);
+  alos=input(compress(alos_c,'+, '), best8.);   /* 904 cells read 120 + */
   if discharge_year=2024;
-  drop fid_c rank;
+  drop fid_c alos_c rank;
 run;
 
 /* --- 2024 discharges --------------------------------------------------- */
@@ -107,7 +108,7 @@ run;
 /* --- ZIP Code Tabulation Area to county, largest land overlap ---------- */
 data work.zc;
   infile raw("zcta_county.txt") dlm='|' dsd firstobs=2 truncover lrecl=2000;
-  length f1-f18 $60;
+  length zip $10 county $20 f1-f18 $60;
   input (f1-f18) ($);
   zip=f2; county_fips=f10; county=f11; land=input(f17, best20.);
   if county_fips=:'36' and zip ne ' ';

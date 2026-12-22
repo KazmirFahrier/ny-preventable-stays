@@ -3,9 +3,6 @@
   Model tables (fact_stays_2024) are plain aggregates of a public row-level
   file; the reports built on them apply the 1-to-10 rule at display time.
 ---------------------------------------------------------------------------*/
-data work.dim_measure;
-  set lib.pqi_zip(keep=pqi); by pqi notsorted;
-run;
 proc sql;
   create table lib.dim_measure as
   select distinct pqi, put(pqi,$pqiname.) as measure length=44,
@@ -55,13 +52,17 @@ quit;
 data work.zf; set lib.x_zip_funnel;
   length funnel_result funnel_result_adj $24;
   funnel_result=put(status,fstatus.); funnel_result_adj=put(status_adj,fstatus.);
-  approx_exp=round(approx_exp,.01);
-  array l{*} funnel_ratio lo998 lo95 hi95 hi998 phi oe_ratio; do i=1 to dim(l); l{i}=round(l{i},.0001); end;
+  if approx_exp ne . then approx_exp=round(approx_exp,.01);
+  array l{*} funnel_ratio lo998 lo95 hi95 hi998 phi oe_ratio; do i=1 to dim(l); if l{i} ne . then l{i}=round(l{i},.0001); end;
   measure=put(pqi,$pqiname.);
-  if suppressed then funnel_ratio=.;
   keep zip county region borough pqi measure observed expected oe_ratio pop approx_obs approx_exp funnel_ratio lo998 lo95 hi95 hi998
        phi funnel_result funnel_result_adj suppressed reliability;
 run;
+
+/* percentages leave SAS as plain numbers, not formatted text */
+data work.recon_h; set lib.recon_hospital; gap_pct=round(gap_pct,.00001); format gap_pct; run;
+data work.recon_t; set lib.recon_total;    gap_pct=round(gap_pct,.000001); format gap_pct; run;
+data work.ccheck;  set lib.count_check;    difference=round(difference,.00001); format difference; run;
 
 %to_csv(lib.dim_measure,     dim_measure)
 %to_csv(lib.dim_year,        dim_year)
@@ -81,14 +82,14 @@ run;
 %to_csv(lib.stays_not_placed, stays_not_placed)
 %to_csv(lib.survey,          survey_2020)
 %to_csv(lib.borough_context, borough_context)
-%to_csv(lib.recon_hospital,  qa_hospital_reconciliation)
-%to_csv(lib.recon_total,     qa_reconciliation_total)
+%to_csv(work.recon_h,  qa_hospital_reconciliation)
+%to_csv(work.recon_t,     qa_reconciliation_total)
 %to_csv(lib.trap_log,        qa_trap_log)
 %to_csv(lib.version_by_year, qa_version_by_year)
 %to_csv(lib.zip_no_population, qa_zip_no_population)
-%to_csv(lib.count_check,     qa_count_check)
+%to_csv(work.ccheck,     qa_count_check)
 %to_csv(lib.suppression_log, qa_suppression_log)
-%to_csv(lib.top10,           top10_rates_2023)
+%to_csv(lib.x_top10,           top10_rates_2023)
 
 /* Row counts of every export, so the reports can prove they loaded it all */
 proc sql;

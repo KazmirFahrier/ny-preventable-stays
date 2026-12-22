@@ -1,0 +1,19 @@
+pqi,measure,measure_type,age_base,in_latest_year
+PQI_01,"Diabetes, short-term complications",Single condition,18 and over,1
+PQI_03,"Diabetes, long-term complications",Single condition,18 and over,1
+PQI_05,"COPD or asthma, age 40+",Single condition,40 and over,1
+PQI_07,Hypertension,Single condition,18 and over,1
+PQI_08,Heart failure,Single condition,18 and over,1
+PQI_10,Dehydration (retired 2018),Single condition,18 and over,0
+PQI_11,Bacterial pneumonia,Single condition,18 and over,1
+PQI_12,Urinary tract infection,Single condition,18 and over,1
+PQI_13,Angina without procedure (retired 2015),Single condition,18 and over,0
+PQI_14,Uncontrolled diabetes,Single condition,18 and over,1
+PQI_15,"Asthma, age 18-39",Single condition,18 to 39,1
+PQI_16,"Lower-extremity amputation, diabetes",Single condition,18 and over,1
+PQI_90,Overall composite,Composite,18 and over,1
+PQI_91,Acute composite,Composite,18 and over,1
+PQI_92,Chronic composite,Composite,18 and over,1
+PQI_S01,All diabetes composite,Composite,18 and over,1
+PQI_S02,All circulatory composite,Composite,18 and over,1
+PQI_S03,All respiratory composite,Composite,18 and over,1

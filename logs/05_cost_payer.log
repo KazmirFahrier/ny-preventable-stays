@@ -1,0 +1,351 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              356.15k
+      OS Memory           32944.00k
+      Timestamp           12/22/2026 03:58:43 AM
+      Step Count                        1041  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     16
+      Page Swaps                        0
+      Voluntary Context Switches        10
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/05_cost_payer.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/05_cost_payer.sas.
+643       +/*---------------------------------------------------------------------------
+644       +  05_cost_payer.sas   Length of stay, cost and payer for the seven groups
+645       +
+646       +  APR-DRG 139 other pneumonia, 140 COPD, 141 asthma, 194 heart failure,
+647       +  199 hypertension, 420 diabetes, 463 kidney and urinary tract infections.
+648       +  This is an APPROXIMATION of preventable stays. The PQI definition works from
+649       +  diagnosis codes and exclusions that the public file does not carry.
+650       +  Costs are charges x each hospital's audited 2021 cost-to-charge ratio.
+651       +---------------------------------------------------------------------------*/
+652       +data lib.stays;
+653       +  set lib.sparcs_2024;
+654       +  where drg in (&drgs) and age_group ne '0-17';
+655       +  length condition $34 payer $12 region $20;
+656       +  condition=put(drg,$drggrp.);
+657       +  payer=put(payer_src,$payer.);
+658       +  medicaid=(payer='Medicaid');
+659       +  if hospital_county='Saint Lawrence' then hospital_county='St Lawrence';
+660       +  region=put(hospital_county,$region.);
+661       +run;
+55                                                         The SAS System                      Monday, December 21, 2026 10:58:43 PM
+
+
+NOTE: There were 179746 observations read from the data set LIB.SPARCS_2024.
+      WHERE drg in ('139', '140', '141', '194', '199', '420', '463') and (age_group not = '0-17');
+NOTE: The data set LIB.STAYS has 179746 observations and 20 variables.
+NOTE: Compressing data set LIB.STAYS decreased size by 48.87 percent. 
+      Compressed is 293 pages; un-compressed would require 573 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.94 seconds
+      user cpu time       0.73 seconds
+      system cpu time     0.10 seconds
+      memory              4378.23k
+      OS Memory           37560.00k
+      Timestamp           12/22/2026 03:58:44 AM
+      Step Count                        1042  Switch Count  76
+      Page Faults                       0
+      Page Reclaims                     760
+      Page Swaps                        0
+      Voluntary Context Switches        941
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           75016
+      
+
+662       +
+663       +%macro summarize(by, out);
+664       +  proc means data=lib.stays noprint nway;
+665       +    class &by;
+666       +    var los total_costs total_charges medicaid;
+667       +    output out=lib.&out(drop=_type_ rename=(_freq_=stays))
+668       +      median(los total_costs)=median_los median_cost mean(los total_costs medicaid)=mean_los mean_cost medicaid_share
+669       +      sum(total_costs)=sum_cost sum(medicaid)=medicaid_stays;
+670       +  run;
+671       +%mend;
+672       +%summarize(condition,        cost_condition)
+
+NOTE: Multiple concurrent threads will be used to summarize data.
+NOTE: There were 179746 observations read from the data set LIB.STAYS.
+NOTE: The data set LIB.COST_CONDITION has 7 observations and 9 variables.
+NOTE: Compressing data set LIB.COST_CONDITION increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.11 seconds
+      user cpu time       0.17 seconds
+      system cpu time     0.01 seconds
+      memory              16867.20k
+      OS Memory           47132.00k
+      Timestamp           12/22/2026 03:58:44 AM
+      Step Count                        1043  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     3116
+      Page Swaps                        0
+      Voluntary Context Switches        228
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+673       +%summarize(region,           cost_region)
+56                                                         The SAS System                      Monday, December 21, 2026 10:58:44 PM
+
+
+NOTE: Multiple concurrent threads will be used to summarize data.
+NOTE: There were 179746 observations read from the data set LIB.STAYS.
+NOTE: The data set LIB.COST_REGION has 9 observations and 9 variables.
+NOTE: Compressing data set LIB.COST_REGION increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.11 seconds
+      user cpu time       0.18 seconds
+      system cpu time     0.02 seconds
+      memory              17070.29k
+      OS Memory           47132.00k
+      Timestamp           12/22/2026 03:58:44 AM
+      Step Count                        1044  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     3116
+      Page Swaps                        0
+      Voluntary Context Switches        191
+      Involuntary Context Switches      5
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+674       +%summarize(region condition, cost_region_condition)
+
+NOTE: Multiple concurrent threads will be used to summarize data.
+NOTE: There were 179746 observations read from the data set LIB.STAYS.
+NOTE: The data set LIB.COST_REGION_CONDITION has 63 observations and 10 variables.
+NOTE: Compressing data set LIB.COST_REGION_CONDITION increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.10 seconds
+      user cpu time       0.19 seconds
+      system cpu time     0.02 seconds
+      memory              16829.46k
+      OS Memory           47132.00k
+      Timestamp           12/22/2026 03:58:44 AM
+      Step Count                        1045  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     3158
+      Page Swaps                        0
+      Voluntary Context Switches        373
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+675       +%summarize(payer,            cost_payer)
+
+NOTE: Multiple concurrent threads will be used to summarize data.
+NOTE: There were 179746 observations read from the data set LIB.STAYS.
+NOTE: The data set LIB.COST_PAYER has 6 observations and 9 variables.
+NOTE: Compressing data set LIB.COST_PAYER increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.09 seconds
+      user cpu time       0.15 seconds
+      system cpu time     0.02 seconds
+57                                                         The SAS System                      Monday, December 21, 2026 10:58:44 PM
+
+      memory              17196.28k
+      OS Memory           47132.00k
+      Timestamp           12/22/2026 03:58:44 AM
+      Step Count                        1046  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     3116
+      Page Swaps                        0
+      Voluntary Context Switches        180
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+676       +%summarize(facility_id facility_name region, cost_hospital)
+
+NOTE: Multiple concurrent threads will be used to summarize data.
+NOTE: There were 179746 observations read from the data set LIB.STAYS.
+NOTE: The data set LIB.COST_HOSPITAL has 186 observations and 11 variables.
+NOTE: Compressing data set LIB.COST_HOSPITAL increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.09 seconds
+      user cpu time       0.19 seconds
+      system cpu time     0.02 seconds
+      memory              16511.39k
+      OS Memory           47132.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1047  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     3153
+      Page Swaps                        0
+      Voluntary Context Switches        661
+      Involuntary Context Switches      2
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+677       +
+678       +proc means data=lib.stays noprint;
+679       +  var los total_costs medicaid;
+680       +  output out=lib.cost_all(drop=_type_ rename=(_freq_=stays)) median(los total_costs)=median_los median_cost
+681       +    mean(los total_costs medicaid)=mean_los mean_cost medicaid_share sum(total_costs)=sum_cost
+681      !+sum(medicaid)=medicaid_stays;
+682       +run;
+
+NOTE: Multiple concurrent threads will be used to summarize data.
+NOTE: There were 179746 observations read from the data set LIB.STAYS.
+NOTE: The data set LIB.COST_ALL has 1 observations and 8 variables.
+NOTE: Compressing data set LIB.COST_ALL increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.12 seconds
+      user cpu time       0.15 seconds
+      system cpu time     0.02 seconds
+      memory              24701.90k
+      OS Memory           55348.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1048  Switch Count  1
+58                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+      Page Faults                       0
+      Page Reclaims                     3599
+      Page Swaps                        0
+      Voluntary Context Switches        133
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+683       +title "2024 adult stays in seven diagnosis groups (approximation, not the PQI)";
+684       +proc print data=lib.cost_all noobs; run;
+
+NOTE: There were 1 observations read from the data set LIB.COST_ALL.
+NOTE: The PROCEDURE PRINT printed page 325.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              665.12k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1049  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        7
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+685       +proc print data=lib.cost_condition noobs; run;
+
+NOTE: There were 7 observations read from the data set LIB.COST_CONDITION.
+NOTE: The PROCEDURE PRINT printed page 326.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              679.09k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1050  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        7
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+686       +proc print data=lib.cost_region noobs; run;
+
+NOTE: There were 9 observations read from the data set LIB.COST_REGION.
+NOTE: The PROCEDURE PRINT printed page 327.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+59                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              675.87k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1051  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        7
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+687       +proc print data=lib.cost_payer noobs; run;
+
+NOTE: There were 6 observations read from the data set LIB.COST_PAYER.
+NOTE: The PROCEDURE PRINT printed page 328.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              677.01k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1052  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        7
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+688       +
+689       +/* Model table for Power BI and Excel */
+690       +proc sql;
+691       +  create table lib.fact_stays as
+692       +  select facility_id, drg, condition, payer, age_group, count(*) as stays, sum(los) as los_days,
+693       +         sum(total_costs) as cost, sum(total_charges) as charges
+694       +  from lib.stays group by facility_id, drg, condition, payer, age_group;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set LIB.FACT_STAYS decreased size by 10.00 percent. 
+      Compressed is 9 pages; un-compressed would require 10 pages.
+NOTE: Table LIB.FACT_STAYS created, with 11623 rows and 9 columns.
+
+695       +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.13 seconds
+      user cpu time       0.18 seconds
+      system cpu time     0.01 seconds
+      memory              38642.21k
+      OS Memory           69520.00k
+      Timestamp           12/22/2026 03:58:45 AM
+      Step Count                        1053  Switch Count  2
+      Page Faults                       0
+60                                                         The SAS System                      Monday, December 21, 2026 10:58:45 PM
+
+      Page Reclaims                     3569
+      Page Swaps                        0
+      Voluntary Context Switches        482
+      Involuntary Context Switches      2
+      Block Input Operations            0
+      Block Output Operations           2312
+      
+
+696       +title;
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.

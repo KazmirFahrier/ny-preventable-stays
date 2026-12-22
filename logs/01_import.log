@@ -1,0 +1,1489 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              356.89k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:56:12 AM
+      Step Count                        945  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     16
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/01_import.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/01_import.sas.
+190       +/*---------------------------------------------------------------------------
+191       +  01_import.sas   Download each public file from its publisher and read it
+192       +  with explicit informats. Nothing is guessed. Set FETCH=0 to reuse files
+193       +  already in the raw folder.
+194       +---------------------------------------------------------------------------*/
+195       +%global fetch;
+196       +%macro set_fetch; %if %superq(fetch)= %then %let fetch=1; %mend;
+197       +%set_fetch
+198       +
+199       +%macro get(url, file);
+200       +  filename dl "&root/raw/&file";
+201       +  proc http url="&url" method="GET" out=dl; run;
+202       +  %if &SYS_PROCHTTP_STATUS_CODE ne 200 %then
+203       +    %put ERROR: &file returned HTTP &SYS_PROCHTTP_STATUS_CODE;
+204       +  %else %put NOTE: &file downloaded.;
+205       +  filename dl clear;
+206       +%mend;
+207       +
+208       +%macro fetch_all;
+209       +  %local soda cols off;
+210       +  %let soda=https://health.data.ny.gov/resource;
+211       +  %let
+211      !+cols=%str(health_service_area,hospital_county,permanent_facility_id,facility_name,age_group,zip_code,gender,length_of_sta
+211      !+y,type_of_admission,apr_drg_code,apr_drg_description,apr_severity_of_illness_code,payment_typology_1,total_charges,total_
+211      !+costs);
+212       +  %get(%nrstr(https://health.data.ny.gov/resource/5q8c-d6xq.csv?$limit=1000000&$order=:id), pqi_zip.csv)
+213       +  %get(%nrstr(https://health.data.ny.gov/resource/iqp6-vdi4.csv?$limit=1000000&$order=:id), pqi_county.csv)
+214       +  %get(%nrstr(https://health.data.ny.gov/resource/ivw2-k53g.csv?$limit=1000000&$order=:id&$where=discharge_year='2024'),
+214      !+facility.csv)
+215       +  /* 2.2 million stays: only the columns used, in pages of 250,000 */
+5                                                          The SAS System                      Monday, December 21, 2026 10:56:12 PM
+
+216       +  %do off=0 %to 2000000 %by 250000;
+217       +    %get(&soda/sf4k-39ay.csv?%nrstr($select)=&cols%nrstr(&$order)=:id%nrstr(&$limit)=250000%nrstr(&$offset)=&off,
+217      !+sparcs_&off..csv)
+218       +  %end;
+219       +  %get(https://www2.census.gov/programs-surveys/acs/summary_file/2024/table-based-SF/data/5YRData/acsdt5y2024-b01001.dat,
+219      !+ acs_b01001.dat)
+220       +  %get(https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt, zcta_county.txt)
+221       +  %get(https://www.nyc.gov/assets/doh/downloads/sas/episrv/chs2020_public.sas7bdat, chs2020_public.sas7bdat)
+222       +  %get(https://raw.githubusercontent.com/nychealth/EHDP-data/production/indicators/data/2151.json, ehdp_2151.json)
+223       +  %get(https://raw.githubusercontent.com/nychealth/EHDP-data/production/indicators/data/2132.json, ehdp_2132.json)
+224       +%mend;
+225       +%macro maybe_fetch; %if &fetch=1 %then %do; %fetch_all %end; %mend;
+226       +%maybe_fetch
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           9.07 seconds
+      user cpu time       0.10 seconds
+      system cpu time     0.07 seconds
+      memory              192.26k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:56:21 AM
+      Step Count                        946  Switch Count  6
+      Page Faults                       0
+      Page Reclaims                     15
+      Page Swaps                        0
+      Voluntary Context Switches        4089
+      Involuntary Context Switches      7
+      Block Input Operations            0
+      Block Output Operations           70088
+      
+
+NOTE: pqi_zip.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           1.26 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              192.39k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:56:22 AM
+      Step Count                        947  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        184
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           2984
+      
+
+NOTE: pqi_county.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+6                                                          The SAS System                      Monday, December 21, 2026 10:56:23 PM
+
+      real time           0.85 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.01 seconds
+      memory              195.65k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:56:23 AM
+      Step Count                        948  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        132
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           4128
+      
+
+NOTE: facility.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+NOTE: The quoted string currently being processed has become more than 262 bytes long.  You might have unbalanced quotation marks.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           12.98 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.12 seconds
+      memory              200.39k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:56:36 AM
+      Step Count                        949  Switch Count  8
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        5726
+      Involuntary Context Switches      7
+      Block Input Operations            0
+      Block Output Operations           94328
+      
+
+NOTE: sparcs_0.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+NOTE: The quoted string currently being processed has become more than 262 bytes long.  You might have unbalanced quotation marks.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           17.29 seconds
+      user cpu time       0.06 seconds
+      system cpu time     0.10 seconds
+      memory              200.64k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:56:53 AM
+      Step Count                        950  Switch Count  16
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        5404
+      Involuntary Context Switches      7
+      Block Input Operations            0
+      Block Output Operations           94160
+7                                                          The SAS System                      Monday, December 21, 2026 10:56:53 PM
+
+      
+
+NOTE: sparcs_250000.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+NOTE: The quoted string currently being processed has become more than 262 bytes long.  You might have unbalanced quotation marks.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           5.95 seconds
+      user cpu time       0.06 seconds
+      system cpu time     0.10 seconds
+      memory              200.50k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:56:59 AM
+      Step Count                        951  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        5871
+      Involuntary Context Switches      3
+      Block Input Operations            0
+      Block Output Operations           94560
+      
+
+NOTE: sparcs_500000.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+NOTE: The quoted string currently being processed has become more than 262 bytes long.  You might have unbalanced quotation marks.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           5.40 seconds
+      user cpu time       0.04 seconds
+      system cpu time     0.12 seconds
+      memory              200.62k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:57:04 AM
+      Step Count                        952  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        6349
+      Involuntary Context Switches      4
+      Block Input Operations            0
+      Block Output Operations           94912
+      
+
+NOTE: sparcs_750000.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+NOTE: The quoted string currently being processed has become more than 262 bytes long.  You might have unbalanced quotation marks.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           17.78 seconds
+      user cpu time       0.07 seconds
+      system cpu time     0.11 seconds
+      memory              200.39k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:57:22 AM
+8                                                          The SAS System                      Monday, December 21, 2026 10:57:22 PM
+
+      Step Count                        953  Switch Count  16
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        6835
+      Involuntary Context Switches      7
+      Block Input Operations            0
+      Block Output Operations           95360
+      
+
+NOTE: sparcs_1000000.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+NOTE: The quoted string currently being processed has become more than 262 bytes long.  You might have unbalanced quotation marks.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           15.55 seconds
+      user cpu time       0.06 seconds
+      system cpu time     0.11 seconds
+      memory              200.62k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:57:38 AM
+      Step Count                        954  Switch Count  8
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        6520
+      Involuntary Context Switches      7
+      Block Input Operations            0
+      Block Output Operations           95088
+      
+
+NOTE: sparcs_1250000.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+NOTE: The quoted string currently being processed has become more than 262 bytes long.  You might have unbalanced quotation marks.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           14.28 seconds
+      user cpu time       0.04 seconds
+      system cpu time     0.10 seconds
+      memory              200.54k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:57:52 AM
+      Step Count                        955  Switch Count  8
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        5095
+      Involuntary Context Switches      6
+      Block Input Operations            0
+      Block Output Operations           94992
+      
+
+NOTE: sparcs_1500000.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+NOTE: The quoted string currently being processed has become more than 262 bytes long.  You might have unbalanced quotation marks.
+
+9                                                          The SAS System                      Monday, December 21, 2026 10:58:08 PM
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           15.84 seconds
+      user cpu time       0.05 seconds
+      system cpu time     0.10 seconds
+      memory              200.46k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:58:08 AM
+      Step Count                        956  Switch Count  16
+      Page Faults                       0
+      Page Reclaims                     15
+      Page Swaps                        0
+      Voluntary Context Switches        5150
+      Involuntary Context Switches      5
+      Block Input Operations            0
+      Block Output Operations           94640
+      
+
+NOTE: sparcs_1750000.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+NOTE: The quoted string currently being processed has become more than 262 bytes long.  You might have unbalanced quotation marks.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           10.49 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.10 seconds
+      memory              200.50k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:58:18 AM
+      Step Count                        957  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        5062
+      Involuntary Context Switches      7
+      Block Input Operations            0
+      Block Output Operations           74880
+      
+
+NOTE: sparcs_2000000.csv downloaded.
+NOTE: Fileref DL has been deassigned.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           0.95 seconds
+      user cpu time       0.14 seconds
+      system cpu time     0.25 seconds
+      memory              197.35k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:58:19 AM
+      Step Count                        958  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        5280
+      Involuntary Context Switches      4
+      Block Input Operations            0
+10                                                         The SAS System                      Monday, December 21, 2026 10:58:19 PM
+
+      Block Output Operations           391328
+      
+
+NOTE: acs_b01001.dat downloaded.
+NOTE: Fileref DL has been deassigned.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           0.07 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              197.73k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:58:19 AM
+      Step Count                        959  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        488
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           13328
+      
+
+NOTE: zcta_county.txt downloaded.
+NOTE: Fileref DL has been deassigned.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           0.13 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.02 seconds
+      memory              369.12k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:58:20 AM
+      Step Count                        960  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        762
+      Involuntary Context Switches      0
+      Block Input Operations            32
+      Block Output Operations           20056
+      
+
+NOTE: chs2020_public.sas7bdat downloaded.
+NOTE: Fileref DL has been deassigned.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              190.28k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:58:20 AM
+      Step Count                        961  Switch Count  0
+      Page Faults                       0
+11                                                         The SAS System                      Monday, December 21, 2026 10:58:20 PM
+
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        23
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           144
+      
+
+NOTE: ehdp_2151.json downloaded.
+NOTE: Fileref DL has been deassigned.
+
+NOTE: 200 OK
+NOTE: PROCEDURE HTTP used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              190.28k
+      OS Memory           32176.00k
+      Timestamp           12/22/2026 03:58:20 AM
+      Step Count                        962  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        28
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           152
+      
+
+NOTE: ehdp_2132.json downloaded.
+NOTE: Fileref DL has been deassigned.
+227       +
+228       +/* --- Prevention Quality Indicators ------------------------------------ */
+229       +%macro read_pqi(file, ds, geo, len);
+230       +  data lib.&ds;
+231       +    infile raw("&file") dsd firstobs=2 truncover lrecl=1000;
+232       +    length year 8 version $8 &geo $&len pqi $8 pqi_name_src $90;
+233       +    input year :4. version $ &geo $ pqi $ pqi_name_src $ observed :best32. expected :best32.;
+234       +    label observed='Observed rate per 100,000' expected='Expected rate per 100,000';
+235       +  run;
+236       +%mend;
+237       +%read_pqi(pqi_zip.csv,    pqi_zip_raw,    zip,    10)
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("pqi_zip.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/pqi_zip.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:56:21,
+      File Size (bytes)=35881032
+
+NOTE: A total of 396106 records were read from the infile library RAW.
+      The minimum record length was 45.
+12                                                         The SAS System                      Monday, December 21, 2026 10:58:20 PM
+
+      The maximum record length was 150.
+NOTE: 396106 records were read from the infile RAW("pqi_zip.csv").
+      The minimum record length was 45.
+      The maximum record length was 150.
+NOTE: The data set LIB.PQI_ZIP_RAW has 396106 observations and 7 variables.
+NOTE: Compressing data set LIB.PQI_ZIP_RAW decreased size by 31.19 percent. 
+      Compressed is 300 pages; un-compressed would require 436 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.54 seconds
+      user cpu time       0.39 seconds
+      system cpu time     0.04 seconds
+      memory              2303.31k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:20 AM
+      Step Count                        963  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     258
+      Page Swaps                        0
+      Voluntary Context Switches        791
+      Involuntary Context Switches      0
+      Block Input Operations            70088
+      Block Output Operations           76808
+      
+
+238       +%read_pqi(pqi_county.csv, pqi_county_raw, county, 20)
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("pqi_county.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/pqi_county.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:56:22,
+      File Size (bytes)=1527712
+
+NOTE: A total of 16128 records were read from the infile library RAW.
+      The minimum record length was 57.
+      The maximum record length was 152.
+NOTE: 16128 records were read from the infile RAW("pqi_county.csv").
+      The minimum record length was 57.
+      The maximum record length was 152.
+NOTE: The data set LIB.PQI_COUNTY_RAW has 16128 observations and 7 variables.
+NOTE: Compressing data set LIB.PQI_COUNTY_RAW decreased size by 26.32 percent. 
+      Compressed is 14 pages; un-compressed would require 19 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.04 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              2303.98k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:20 AM
+      Step Count                        964  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     223
+13                                                         The SAS System                      Monday, December 21, 2026 10:58:20 PM
+
+      Page Swaps                        0
+      Voluntary Context Switches        106
+      Involuntary Context Switches      1
+      Block Input Operations            2984
+      Block Output Operations           3592
+      
+
+239       +
+240       +/* --- State facility table, 2024 --------------------------------------- */
+241       +data lib.facility_2024;
+242       +  infile raw("facility.csv") dsd firstobs=2 truncover lrecl=2000;
+243       +  length hospital_name $112 fid_c $8 service $20 insurance $12 sex $8 dead $18 age $8 alos_c $8;
+244       +  input hospital_name $ fid_c $ service $ insurance $ sex $ dead $ age $
+245       +        discharge_year :4. discharges :comma32. alos_c $ rank :comma32.;
+246       +  facility_id=input(fid_c, best8.);
+247       +  alos=input(compress(alos_c,'+, '), best8.);   /* 904 cells read 120 + */
+248       +  if discharge_year=2024;
+249       +  drop fid_c alos_c rank;
+250       +run;
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("facility.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/facility.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:56:23,
+      File Size (bytes)=2108614
+
+NOTE: A total of 17915 records were read from the infile library RAW.
+      The minimum record length was 90.
+      The maximum record length was 163.
+NOTE: 17915 records were read from the infile RAW("facility.csv").
+      The minimum record length was 90.
+      The maximum record length was 163.
+NOTE: The data set LIB.FACILITY_2024 has 17915 observations and 10 variables.
+NOTE: Compressing data set LIB.FACILITY_2024 decreased size by 36.67 percent. 
+      Compressed is 19 pages; un-compressed would require 30 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.05 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.00 seconds
+      memory              2314.93k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:20 AM
+      Step Count                        965  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        122
+      Involuntary Context Switches      1
+      Block Input Operations            4120
+      Block Output Operations           4872
+      
+14                                                         The SAS System                      Monday, December 21, 2026 10:58:20 PM
+
+
+251       +
+252       +/* --- 2024 discharges --------------------------------------------------- */
+253       +%macro read_sparcs;
+254       +  %local off;
+255       +  %do off=0 %to 2000000 %by 250000;
+256       +    data work._p;
+257       +      infile raw("sparcs_&off..csv") dsd firstobs=2 truncover lrecl=2000;
+258       +      length hsa $20 hospital_county $15 fid_c $8 facility_name $112 age_group $11 zip3 $3
+259       +             gender $1 los_c $5 admit_type $15 drg $3 drg_name $90 severity $1 payer_src $26;
+260       +      input hsa $ hospital_county $ fid_c $ facility_name $ age_group $ zip3 $ gender $ los_c $
+261       +            admit_type $ drg $ drg_name $ severity $ payer_src $ total_charges :comma20. total_costs :comma20.;
+262       +      facility_id=input(fid_c, best8.);
+263       +      los_capped=(los_c='120 +' or index(los_c,'+')>0);
+264       +      los=input(compress(los_c,'+ '), best8.);
+265       +      drop fid_c los_c;
+266       +    run;
+267       +    proc append base=work.sparcs_all data=work._p; run;
+268       +  %end;
+269       +  data lib.sparcs_2024; set work.sparcs_all; run;
+270       +  proc datasets lib=work nolist; delete _p sparcs_all; quit;
+271       +%mend;
+272       +%read_sparcs
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("sparcs_0.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/sparcs_0.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:56:36,
+      File Size (bytes)=48293944
+
+NOTE: A total of 250000 records were read from the infile library RAW.
+      The minimum record length was 110.
+      The maximum record length was 378.
+NOTE: 250000 records were read from the infile RAW("sparcs_0.csv").
+      The minimum record length was 110.
+      The maximum record length was 378.
+NOTE: The data set WORK._P has 250000 observations and 16 variables.
+NOTE: Compressing data set WORK._P decreased size by 44.68 percent. 
+      Compressed is 364 pages; un-compressed would require 658 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.60 seconds
+      user cpu time       0.56 seconds
+      system cpu time     0.04 seconds
+      memory              2308.57k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:21 AM
+      Step Count                        966  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        22
+15                                                         The SAS System                      Monday, December 21, 2026 10:58:21 PM
+
+      Involuntary Context Switches      2
+      Block Input Operations            94328
+      Block Output Operations           93192
+      
+
+
+NOTE: Appending WORK._P to WORK.SPARCS_ALL.
+NOTE: BASE data set does not exist. DATA file is being copied to BASE file.
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+NOTE: There were 250000 observations read from the data set WORK._P.
+NOTE: The data set WORK.SPARCS_ALL has 250000 observations and 16 variables.
+NOTE: Compressing data set WORK.SPARCS_ALL decreased size by 44.68 percent. 
+      Compressed is 364 pages; un-compressed would require 658 pages.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.27 seconds
+      user cpu time       0.23 seconds
+      system cpu time     0.04 seconds
+      memory              4441.76k
+      OS Memory           37052.00k
+      Timestamp           12/22/2026 03:58:21 AM
+      Step Count                        967  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     759
+      Page Swaps                        0
+      Voluntary Context Switches        9
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           93208
+      
+
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("sparcs_250000.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/sparcs_250000.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:56:53,
+      File Size (bytes)=48200415
+
+NOTE: A total of 250000 records were read from the infile library RAW.
+      The minimum record length was 110.
+      The maximum record length was 364.
+NOTE: 250000 records were read from the infile RAW("sparcs_250000.csv").
+      The minimum record length was 110.
+      The maximum record length was 364.
+NOTE: The data set WORK._P has 250000 observations and 16 variables.
+NOTE: Compressing data set WORK._P decreased size by 44.68 percent. 
+      Compressed is 364 pages; un-compressed would require 658 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.60 seconds
+      user cpu time       0.56 seconds
+      system cpu time     0.04 seconds
+16                                                         The SAS System                      Monday, December 21, 2026 10:58:22 PM
+
+      memory              2322.46k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:22 AM
+      Step Count                        968  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        22
+      Involuntary Context Switches      2
+      Block Input Operations            94144
+      Block Output Operations           93192
+      
+
+
+NOTE: Appending WORK._P to WORK.SPARCS_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:22 Reading DATA file, updating BASE file
+INFO: Starting data set size is 364 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 726 pages, 362 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:22 Finished updating BASE file
+ 
+NOTE: There were 250000 observations read from the data set WORK._P.
+NOTE: 250000 observations added.
+NOTE: The data set WORK.SPARCS_ALL has 500000 observations and 16 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.27 seconds
+      user cpu time       0.24 seconds
+      system cpu time     0.03 seconds
+      memory              4426.32k
+      OS Memory           36540.00k
+      Timestamp           12/22/2026 03:58:22 AM
+      Step Count                        969  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     745
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           92680
+      
+
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("sparcs_500000.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/sparcs_500000.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:56:59,
+      File Size (bytes)=48412057
+17                                                         The SAS System                      Monday, December 21, 2026 10:58:22 PM
+
+
+NOTE: A total of 250000 records were read from the infile library RAW.
+      The minimum record length was 110.
+      The maximum record length was 364.
+NOTE: 250000 records were read from the infile RAW("sparcs_500000.csv").
+      The minimum record length was 110.
+      The maximum record length was 364.
+NOTE: The data set WORK._P has 250000 observations and 16 variables.
+NOTE: Compressing data set WORK._P decreased size by 44.53 percent. 
+      Compressed is 365 pages; un-compressed would require 658 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.60 seconds
+      user cpu time       0.55 seconds
+      system cpu time     0.04 seconds
+      memory              2322.46k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:23 AM
+      Step Count                        970  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        22
+      Involuntary Context Switches      1
+      Block Input Operations            94560
+      Block Output Operations           93456
+      
+
+
+NOTE: Appending WORK._P to WORK.SPARCS_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:23 Reading DATA file, updating BASE file
+INFO: Starting data set size is 726 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 1090 pages, 364 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:23 Finished updating BASE file
+ 
+NOTE: There were 250000 observations read from the data set WORK._P.
+NOTE: 250000 observations added.
+NOTE: The data set WORK.SPARCS_ALL has 750000 observations and 16 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.27 seconds
+      user cpu time       0.24 seconds
+      system cpu time     0.04 seconds
+      memory              4426.32k
+      OS Memory           36540.00k
+      Timestamp           12/22/2026 03:58:23 AM
+      Step Count                        971  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     745
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           93192
+      
+18                                                         The SAS System                      Monday, December 21, 2026 10:58:23 PM
+
+
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("sparcs_750000.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/sparcs_750000.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:57:04,
+      File Size (bytes)=48590445
+
+NOTE: A total of 250000 records were read from the infile library RAW.
+      The minimum record length was 117.
+      The maximum record length was 347.
+NOTE: 250000 records were read from the infile RAW("sparcs_750000.csv").
+      The minimum record length was 117.
+      The maximum record length was 347.
+NOTE: The data set WORK._P has 250000 observations and 16 variables.
+NOTE: Compressing data set WORK._P decreased size by 44.38 percent. 
+      Compressed is 366 pages; un-compressed would require 658 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.60 seconds
+      user cpu time       0.56 seconds
+      system cpu time     0.05 seconds
+      memory              2322.46k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:23 AM
+      Step Count                        972  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        29
+      Involuntary Context Switches      1
+      Block Input Operations            94904
+      Block Output Operations           93704
+      
+
+
+NOTE: Appending WORK._P to WORK.SPARCS_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:23 Reading DATA file, updating BASE file
+INFO: Starting data set size is 1090 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 1454 pages, 364 added.
+INFO: 00:00:01 Elapsed time
+INFO: 03:58:24 Finished updating BASE file
+ 
+NOTE: There were 250000 observations read from the data set WORK._P.
+NOTE: 250000 observations added.
+NOTE: The data set WORK.SPARCS_ALL has 1000000 observations and 16 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.27 seconds
+19                                                         The SAS System                      Monday, December 21, 2026 10:58:24 PM
+
+      user cpu time       0.24 seconds
+      system cpu time     0.03 seconds
+      memory              4426.46k
+      OS Memory           36540.00k
+      Timestamp           12/22/2026 03:58:24 AM
+      Step Count                        973  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     745
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           93192
+      
+
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("sparcs_1000000.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/sparcs_1000000.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:57:22,
+      File Size (bytes)=48823632
+
+NOTE: A total of 250000 records were read from the infile library RAW.
+      The minimum record length was 108.
+      The maximum record length was 365.
+NOTE: 250000 records were read from the infile RAW("sparcs_1000000.csv").
+      The minimum record length was 108.
+      The maximum record length was 365.
+NOTE: The data set WORK._P has 250000 observations and 16 variables.
+NOTE: Compressing data set WORK._P decreased size by 44.07 percent. 
+      Compressed is 368 pages; un-compressed would require 658 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.60 seconds
+      user cpu time       0.56 seconds
+      system cpu time     0.04 seconds
+      memory              2322.46k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:24 AM
+      Step Count                        974  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        22
+      Involuntary Context Switches      2
+      Block Input Operations            95360
+      Block Output Operations           94216
+      
+
+
+NOTE: Appending WORK._P to WORK.SPARCS_ALL.
+ 
+20                                                         The SAS System                      Monday, December 21, 2026 10:58:24 PM
+
+INFO: Engine's fast-append process in use.
+INFO: 03:58:24 Reading DATA file, updating BASE file
+INFO: Starting data set size is 1454 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 1823 pages, 369 added.
+INFO: 00:00:01 Elapsed time
+INFO: 03:58:25 Finished updating BASE file
+ 
+NOTE: There were 250000 observations read from the data set WORK._P.
+NOTE: 250000 observations added.
+NOTE: The data set WORK.SPARCS_ALL has 1250000 observations and 16 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.45 seconds
+      user cpu time       0.24 seconds
+      system cpu time     0.06 seconds
+      memory              4426.32k
+      OS Memory           36540.00k
+      Timestamp           12/22/2026 03:58:25 AM
+      Step Count                        975  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     745
+      Page Swaps                        0
+      Voluntary Context Switches        245
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           95512
+      
+
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("sparcs_1250000.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/sparcs_1250000.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:57:38,
+      File Size (bytes)=48674830
+
+NOTE: A total of 250000 records were read from the infile library RAW.
+      The minimum record length was 109.
+      The maximum record length was 381.
+NOTE: 250000 records were read from the infile RAW("sparcs_1250000.csv").
+      The minimum record length was 109.
+      The maximum record length was 381.
+NOTE: The data set WORK._P has 250000 observations and 16 variables.
+NOTE: Compressing data set WORK._P decreased size by 44.22 percent. 
+      Compressed is 367 pages; un-compressed would require 658 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.60 seconds
+      user cpu time       0.55 seconds
+      system cpu time     0.04 seconds
+      memory              2322.46k
+      OS Memory           33972.00k
+21                                                         The SAS System                      Monday, December 21, 2026 10:58:25 PM
+
+      Timestamp           12/22/2026 03:58:25 AM
+      Step Count                        976  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        23
+      Involuntary Context Switches      2
+      Block Input Operations            95072
+      Block Output Operations           93968
+      
+
+
+NOTE: Appending WORK._P to WORK.SPARCS_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:25 Reading DATA file, updating BASE file
+INFO: Starting data set size is 1823 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2188 pages, 365 added.
+INFO: 00:00:01 Elapsed time
+INFO: 03:58:26 Finished updating BASE file
+ 
+NOTE: There were 250000 observations read from the data set WORK._P.
+NOTE: 250000 observations added.
+NOTE: The data set WORK.SPARCS_ALL has 1500000 observations and 16 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.27 seconds
+      user cpu time       0.25 seconds
+      system cpu time     0.03 seconds
+      memory              4426.32k
+      OS Memory           36540.00k
+      Timestamp           12/22/2026 03:58:26 AM
+      Step Count                        977  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     745
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           93448
+      
+
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("sparcs_1500000.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/sparcs_1500000.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:57:52,
+      File Size (bytes)=48635490
+
+NOTE: A total of 250000 records were read from the infile library RAW.
+22                                                         The SAS System                      Monday, December 21, 2026 10:58:26 PM
+
+      The minimum record length was 110.
+      The maximum record length was 373.
+NOTE: 250000 records were read from the infile RAW("sparcs_1500000.csv").
+      The minimum record length was 110.
+      The maximum record length was 373.
+NOTE: The data set WORK._P has 250000 observations and 16 variables.
+NOTE: Compressing data set WORK._P decreased size by 44.22 percent. 
+      Compressed is 367 pages; un-compressed would require 658 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.58 seconds
+      user cpu time       0.55 seconds
+      system cpu time     0.04 seconds
+      memory              2322.46k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:26 AM
+      Step Count                        978  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        19
+      Involuntary Context Switches      2
+      Block Input Operations            0
+      Block Output Operations           93968
+      
+
+
+NOTE: Appending WORK._P to WORK.SPARCS_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:26 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2188 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2553 pages, 365 added.
+INFO: 00:00:01 Elapsed time
+INFO: 03:58:27 Finished updating BASE file
+ 
+NOTE: There were 250000 observations read from the data set WORK._P.
+NOTE: 250000 observations added.
+NOTE: The data set WORK.SPARCS_ALL has 1750000 observations and 16 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.27 seconds
+      user cpu time       0.25 seconds
+      system cpu time     0.02 seconds
+      memory              4426.46k
+      OS Memory           36540.00k
+      Timestamp           12/22/2026 03:58:27 AM
+      Step Count                        979  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     745
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           93448
+      
+
+
+23                                                         The SAS System                      Monday, December 21, 2026 10:58:27 PM
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("sparcs_1750000.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/sparcs_1750000.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:08,
+      File Size (bytes)=48448611
+
+NOTE: A total of 250000 records were read from the infile library RAW.
+      The minimum record length was 112.
+      The maximum record length was 381.
+NOTE: 250000 records were read from the infile RAW("sparcs_1750000.csv").
+      The minimum record length was 112.
+      The maximum record length was 381.
+NOTE: The data set WORK._P has 250000 observations and 16 variables.
+NOTE: Compressing data set WORK._P decreased size by 44.53 percent. 
+      Compressed is 365 pages; un-compressed would require 658 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.58 seconds
+      user cpu time       0.55 seconds
+      system cpu time     0.03 seconds
+      memory              2322.46k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:27 AM
+      Step Count                        980  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        20
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           93448
+      
+
+
+NOTE: Appending WORK._P to WORK.SPARCS_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:27 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2553 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2917 pages, 364 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:27 Finished updating BASE file
+ 
+NOTE: There were 250000 observations read from the data set WORK._P.
+NOTE: 250000 observations added.
+NOTE: The data set WORK.SPARCS_ALL has 2000000 observations and 16 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.27 seconds
+      user cpu time       0.25 seconds
+      system cpu time     0.03 seconds
+24                                                         The SAS System                      Monday, December 21, 2026 10:58:27 PM
+
+      memory              4426.32k
+      OS Memory           36540.00k
+      Timestamp           12/22/2026 03:58:27 AM
+      Step Count                        981  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     745
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           93192
+      
+
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("sparcs_2000000.csv") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/sparcs_2000000.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:18,
+      File Size (bytes)=38328680
+
+NOTE: A total of 196737 records were read from the infile library RAW.
+      The minimum record length was 117.
+      The maximum record length was 383.
+NOTE: 196737 records were read from the infile RAW("sparcs_2000000.csv").
+      The minimum record length was 117.
+      The maximum record length was 383.
+NOTE: The data set WORK._P has 196737 observations and 16 variables.
+NOTE: Compressing data set WORK._P decreased size by 44.21 percent. 
+      Compressed is 289 pages; un-compressed would require 518 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.46 seconds
+      user cpu time       0.43 seconds
+      system cpu time     0.03 seconds
+      memory              2322.46k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:28 AM
+      Step Count                        982  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        19
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           73992
+      
+
+
+NOTE: Appending WORK._P to WORK.SPARCS_ALL.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:28 Reading DATA file, updating BASE file
+25                                                         The SAS System                      Monday, December 21, 2026 10:58:28 PM
+
+INFO: Starting data set size is 2917 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 3205 pages, 288 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:28 Finished updating BASE file
+ 
+NOTE: There were 196737 observations read from the data set WORK._P.
+NOTE: 196737 observations added.
+NOTE: The data set WORK.SPARCS_ALL has 2196737 observations and 16 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.21 seconds
+      user cpu time       0.20 seconds
+      system cpu time     0.02 seconds
+      memory              4426.32k
+      OS Memory           36540.00k
+      Timestamp           12/22/2026 03:58:28 AM
+      Step Count                        983  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     745
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           73744
+      
+
+
+NOTE: There were 2196737 observations read from the data set WORK.SPARCS_ALL.
+NOTE: The data set LIB.SPARCS_2024 has 2196737 observations and 16 variables.
+NOTE: Compressing data set LIB.SPARCS_2024 decreased size by 44.56 percent. 
+      Compressed is 3205 pages; un-compressed would require 5781 pages.
+NOTE: DATA statement used (Total process time):
+      real time           3.51 seconds
+      user cpu time       2.15 seconds
+      system cpu time     0.39 seconds
+      memory              4420.21k
+      OS Memory           37048.00k
+      Timestamp           12/22/2026 03:58:32 AM
+      Step Count                        984  Switch Count  9
+      Page Faults                       0
+      Page Reclaims                     760
+      Page Swaps                        0
+      Voluntary Context Switches        6624
+      Involuntary Context Switches      9
+      Block Input Operations            0
+      Block Output Operations           820488
+      
+
+
+NOTE: Deleting WORK._P (memtype=DATA).
+NOTE: Deleting WORK.SPARCS_ALL (memtype=DATA).
+NOTE: PROCEDURE DATASETS used (Total process time):
+      real time           0.04 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.05 seconds
+      memory              431.51k
+      OS Memory           32692.00k
+26                                                         The SAS System                      Monday, December 21, 2026 10:58:32 PM
+
+      Timestamp           12/22/2026 03:58:32 AM
+      Step Count                        985  Switch Count  4
+      Page Faults                       0
+      Page Reclaims                     48
+      Page Swaps                        0
+      Voluntary Context Switches        18
+      Involuntary Context Switches      6
+      Block Input Operations            0
+      Block Output Operations           8
+      
+
+273       +
+274       +/* --- ACS 2020-2024 table B01001 (sex by age) --------------------------- */
+275       +data lib.acs_pop;
+276       +  infile raw("acs_b01001.dat") dlm='|' dsd firstobs=2 truncover lrecl=4000;
+277       +  length geo_id $30;
+278       +  array e{49} e1-e49; array m{49} m1-m49;
+279       +  input geo_id $ @;
+280       +  if not (geo_id=:'860Z200US' or geo_id=:'0500000US36' or geo_id='0400000US36') then delete;
+281       +  do i=1 to 49; input e{i} m{i} @; end;
+282       +  /* male lines 7-25 hold ages 18 and over; the female line is 24 further on */
+283       +  a18_29=0; a30_49=0; a50_69=0; a70=0; pop18_39=0;
+284       +  do i=7 to 25;
+285       +    n=e{i}+e{i+24};
+286       +    if      i<=11 then a18_29+n;
+287       +    else if i<=15 then a30_49+n;
+288       +    else if i<=21 then a50_69+n;
+289       +    else               a70+n;
+290       +    if i<=13 then pop18_39+n;
+291       +  end;
+292       +  pop18=sum(of a18_29 a30_49 a50_69 a70);
+293       +  pop40=pop18-pop18_39;
+294       +  keep geo_id a18_29 a30_49 a50_69 a70 pop18 pop18_39 pop40;
+295       +run;
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("acs_b01001.dat") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/acs_b01001.dat,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:19,
+      File Size (bytes)=200356282
+
+NOTE: A total of 616690 records were read from the infile library RAW.
+      The minimum record length was 224.
+      The maximum record length was 711.
+NOTE: 616690 records were read from the infile RAW("acs_b01001.dat").
+      The minimum record length was 224.
+      The maximum record length was 711.
+NOTE: The data set LIB.ACS_POP has 33835 observations and 8 variables.
+NOTE: Compressing data set LIB.ACS_POP decreased size by 13.04 percent. 
+      Compressed is 20 pages; un-compressed would require 23 pages.
+NOTE: DATA statement used (Total process time):
+27                                                         The SAS System                      Monday, December 21, 2026 10:58:32 PM
+
+      real time           0.42 seconds
+      user cpu time       0.37 seconds
+      system cpu time     0.03 seconds
+      memory              2376.76k
+      OS Memory           33972.00k
+      Timestamp           12/22/2026 03:58:32 AM
+      Step Count                        986  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     223
+      Page Swaps                        0
+      Voluntary Context Switches        136
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           5136
+      
+
+296       +
+297       +/* --- ZIP Code Tabulation Area to county, largest land overlap ---------- */
+298       +data work.zc;
+299       +  infile raw("zcta_county.txt") dlm='|' dsd firstobs=2 truncover lrecl=2000;
+300       +  length zip $10 county $20 f1-f18 $60;
+301       +  input (f1-f18) ($);
+302       +  zip=f2; county_fips=f10; county=f11; land=input(f17, best20.);
+303       +  if county_fips=:'36' and zip ne ' ';
+304       +  county=tranwrd(tranwrd(county,' County',''),'St. Lawrence','St Lawrence');
+305       +  keep zip county land;
+306       +run;
+
+NOTE: The infile library RAW is:
+      Directory=/home/uXXXXXXXX/ny-preventable-stays/raw,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=drwxr-xr-x,
+      Last Modified=21Dec2026:22:46:26
+
+NOTE: The infile RAW("zcta_county.txt") is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/raw/zcta_county.txt,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:19,
+      File Size (bytes)=6821287
+
+NOTE: A total of 47863 records were read from the infile library RAW.
+      The minimum record length was 79.
+      The maximum record length was 179.
+NOTE: 47863 records were read from the infile RAW("zcta_county.txt").
+      The minimum record length was 79.
+      The maximum record length was 179.
+NOTE: The data set WORK.ZC has 2201 observations and 3 variables.
+NOTE: Compressing data set WORK.ZC increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.06 seconds
+      user cpu time       0.07 seconds
+      system cpu time     0.01 seconds
+      memory              778.51k
+      OS Memory           32692.00k
+      Timestamp           12/22/2026 03:58:32 AM
+      Step Count                        987  Switch Count  2
+28                                                         The SAS System                      Monday, December 21, 2026 10:58:32 PM
+
+      Page Faults                       0
+      Page Reclaims                     53
+      Page Swaps                        0
+      Voluntary Context Switches        19
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+307       +proc sort data=work.zc; by zip descending land; run;
+
+NOTE: There were 2201 observations read from the data set WORK.ZC.
+NOTE: SAS sort was used.
+NOTE: The data set WORK.ZC has 2201 observations and 3 variables.
+NOTE: Compressing data set WORK.ZC increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1480.98k
+      OS Memory           33472.00k
+      Timestamp           12/22/2026 03:58:32 AM
+      Step Count                        988  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     94
+      Page Swaps                        0
+      Voluntary Context Switches        12
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+308       +data lib.zcta_county; set work.zc; by zip; if first.zip; drop land; run;
+
+NOTE: There were 2201 observations read from the data set WORK.ZC.
+NOTE: The data set LIB.ZCTA_COUNTY has 1826 observations and 2 variables.
+NOTE: Compressing data set LIB.ZCTA_COUNTY increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1124.79k
+      OS Memory           32952.00k
+      Timestamp           12/22/2026 03:58:32 AM
+      Step Count                        989  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     95
+      Page Swaps                        0
+      Voluntary Context Switches        41
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.

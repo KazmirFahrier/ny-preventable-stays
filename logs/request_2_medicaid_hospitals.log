@@ -1,0 +1,391 @@
+NOTE: %INCLUDE (level 2) file /home/uXXXXXXXX/ny-preventable-stays/sas/request_2_medicaid_hospitals.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/request_2_medicaid_hospitals.sas.
+2736      +/*---------------------------------------------------------------------------
+2737      +  Request 2   Program manager: hospitals with the most Medicaid-paid adult
+2738      +              stays for diabetes and heart failure, 2024
+2739      +  Run after sas/run_all.sas.
+2740      +
+2741      +  Diabetes = APR-DRG 420, heart failure = APR-DRG 194: the grouped reason for
+2742      +  the stay, not the PQI definition. Medicaid = first-listed payer.
+2743      +---------------------------------------------------------------------------*/
+2744      +%include "&root/sas/00_setup.sas";
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/00_setup.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/00_setup.sas.
+2745      +/*---------------------------------------------------------------------------
+2746      +  00_setup.sas   Folders, options, formats and shared macros
+2747      +  Project: Preventable NY. Independent work on public data; not a product of
+2748      +  any government agency.
+2749      +---------------------------------------------------------------------------*/
+2750      +%macro set_root;
+2751      +  %global root;
+2752      +  %if %superq(root)= %then %let root=%sysget(HOME)/ny-preventable-stays;
+2753      +%mend;
+2754      +%set_root
+2755      +
+2756      +options dlcreatedir nofmterr validvarname=v7 msglevel=i compress=yes mergenoby=warn;
+2757      +libname lib   "&root/data";
+NOTE: Libref LIB was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/data
+2758      +libname chs   "&root/raw";
+NOTE: Libref CHS was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/raw
+2759      +filename raw  "&root/raw";
+2760      +%global out mincell minrate ratio_year drgs;   /* global, so every step sees them */
+2761      +%let out=&root/exports;
+2762      +libname mk1 "&root/exports";
+161                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+NOTE: Libref MK1 was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/exports
+2762     !+                             libname mk1 clear;
+NOTE: Libref MK1 has been deassigned.
+2763      +libname mk2 "&root/raw";
+NOTE: Libref MK2 refers to the same physical library as CHS.
+NOTE: Libref MK2 was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: /home/uXXXXXXXX/ny-preventable-stays/raw
+2763     !+                             libname mk2 clear;
+NOTE: Libref MK2 has been deassigned.
+2764      +
+2765      +/* Reporting rules, stated once and used everywhere.
+2766      +   MINCELL : counts of 1 to 10 are suppressed (CMS cell-size policy, which the
+2767      +             SPARCS Mandatory Publication Guidelines, Aug 2025, tell users to follow)
+2768      +   MINRATE : rates resting on fewer than 20 events are marked unreliable
+2769      +             (NYSDOH "Rates Based on Small Numbers"; RSE is about 22% at 20)      */
+2770      +%let mincell=10;
+2771      +%let minrate=20;
+2772      +%let ratio_year=2023;
+2773      +%let drgs='139','140','141','194','199','420','463';
+2774      +
+2775      +proc format;
+2776      +  /* county of residence or hospital -> state Health Service Area */
+2777      +  value $region
+2778      +    'Bronx','Kings','New York','Queens','Richmond'                       ='New York City'
+2779      +    'Nassau','Suffolk'                                                   ='Long Island'
+2780      +    'Dutchess','Orange','Putnam','Rockland','Sullivan','Ulster',
+2781      +    'Westchester'                                                        ='Hudson Valley'
+2782      +    'Albany','Clinton','Columbia','Delaware','Essex','Franklin','Fulton',
+2783      +    'Greene','Hamilton','Montgomery','Otsego','Rensselaer','Saratoga',
+2784      +    'Schenectady','Schoharie','Warren','Washington'                      ='Capital/Adirondacks'
+2785      +    'Cayuga','Cortland','Herkimer','Jefferson','Lewis','Madison','Oneida',
+2786      +    'Onondaga','Oswego','St Lawrence','Tompkins'                         ='Central NY'
+2787      +    'Chemung','Livingston','Monroe','Ontario','Schuyler','Seneca',
+2788      +    'Steuben','Wayne','Yates'                                            ='Finger Lakes'
+2789      +    'Broome','Chenango','Tioga'                                          ='Southern Tier'
+2790      +    'Allegany','Cattaraugus','Chautauqua','Erie','Genesee','Niagara',
+2791      +    'Orleans','Wyoming'                                                  ='Western NY'
+2792      +    other                                                                ='Unassigned';
+NOTE: Format $REGION is already on the library WORK.FORMATS.
+NOTE: Format $REGION has been output.
+2793      +  value $borough
+2794      +    'Bronx'='Bronx' 'Kings'='Brooklyn' 'New York'='Manhattan'
+2795      +    'Queens'='Queens' 'Richmond'='Staten Island' other=' ';
+NOTE: Format $BOROUGH is already on the library WORK.FORMATS.
+NOTE: Format $BOROUGH has been output.
+2796      +  value $pqiname
+2797      +    'PQI_01'='Diabetes, short-term complications'
+2798      +    'PQI_03'='Diabetes, long-term complications'
+2799      +    'PQI_05'='COPD or asthma, age 40+'
+2800      +    'PQI_07'='Hypertension'
+2801      +    'PQI_08'='Heart failure'
+2802      +    'PQI_10'='Dehydration (retired 2018)'
+2803      +    'PQI_11'='Bacterial pneumonia'
+2804      +    'PQI_12'='Urinary tract infection'
+2805      +    'PQI_13'='Angina without procedure (retired 2015)'
+162                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+2806      +    'PQI_14'='Uncontrolled diabetes'
+2807      +    'PQI_15'='Asthma, age 18-39'
+2808      +    'PQI_16'='Lower-extremity amputation, diabetes'
+2809      +    'PQI_90'='Overall composite'
+2810      +    'PQI_91'='Acute composite'
+2811      +    'PQI_92'='Chronic composite'
+2812      +    'PQI_S01'='All diabetes composite'
+2813      +    'PQI_S02'='All circulatory composite'
+2814      +    'PQI_S03'='All respiratory composite';
+NOTE: Format $PQINAME is already on the library WORK.FORMATS.
+NOTE: Format $PQINAME has been output.
+2815      +  value $drggrp
+2816      +    '139'='Pneumonia' '140'='COPD' '141'='Asthma' '194'='Heart failure'
+2817      +    '199'='Hypertension' '420'='Diabetes' '463'='Kidney and urinary tract infection';
+NOTE: Format $DRGGRP is already on the library WORK.FORMATS.
+NOTE: Format $DRGGRP has been output.
+2818      +  value $payer
+2819      +    'Medicare'='Medicare' 'Medicaid'='Medicaid'
+2820      +    'Private Health Insurance','Blue Cross/Blue Shield',
+2821      +    'Managed Care, Unspecified'='Commercial'
+2822      +    'Self-Pay'='Self-pay' ' '='Unknown' other='Other';
+NOTE: Format $PAYER is already on the library WORK.FORMATS.
+NOTE: Format $PAYER has been output.
+2823      +  value fstatus
+2824      +    1='Above the 99.8% limit' 2='Above the 95% limit' 3='Within the limits'
+2825      +    4='Below the 95% limit'   5='Below the 99.8% limit' 9='Not tested';
+NOTE: Format FSTATUS is already on the library WORK.FORMATS.
+NOTE: Format FSTATUS has been output.
+2826      +run;
+
+NOTE: PROCEDURE FORMAT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              113.09k
+      OS Memory           33200.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1174  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+2827      +
+2828      +/* CSV export with a row count written to the log */
+2829      +%macro to_csv(data, file);
+2830      +  proc export data=&data outfile="&out/&file..csv" dbms=csv replace; run;
+2831      +%mend;
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.
+2832      +proc sql;
+2833      +  create table work.h as
+2834      +  select facility_id, facility_name, region,
+2835      +         sum(medicaid and drg='420') as diabetes_medicaid,
+163                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+2836      +         sum(medicaid and drg='194') as heart_failure_medicaid,
+2837      +         sum(medicaid)               as both_medicaid,
+2838      +         count(*)                    as both_all_payers,
+2839      +         sum(medicaid)/count(*)      as medicaid_share
+2840      +  from lib.stays where drg in ('420','194') and facility_id is not null
+2841      +  group by facility_id, facility_name, region
+2842      +  order by both_medicaid desc;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set WORK.H increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table WORK.H created, with 183 rows and 8 columns.
+
+2843      +  create table work.t as
+2844      +  select sum(both_medicaid) as state_medicaid, sum(diabetes_medicaid) as state_diabetes,
+2845      +         sum(heart_failure_medicaid) as state_heart_failure from work.h;
+NOTE: Compression was disabled for data set WORK.T because compression overhead would increase the size of the data set.
+NOTE: Table WORK.T created, with 1 rows and 3 columns.
+
+2846      +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.12 seconds
+      user cpu time       0.13 seconds
+      system cpu time     0.03 seconds
+      memory              46436.20k
+      OS Memory           76296.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1175  Switch Count  6
+      Page Faults                       0
+      Page Reclaims                     2819
+      Page Swaps                        0
+      Voluntary Context Switches        446
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           26408
+      
+
+2847      +data work.r2;
+2848      +  if _n_=1 then set work.t;
+2849      +  set work.h;
+2850      +  rank=_n_;
+2851      +  share_of_state=round(both_medicaid/state_medicaid,.0001);
+2852      +  medicaid_share=round(medicaid_share,.0001);
+2853      +  /* counts of 1 to 10 are blanked, as everywhere in this project */
+2854      +  if 1<=diabetes_medicaid<=&mincell then diabetes_medicaid=.;
+2855      +  if 1<=heart_failure_medicaid<=&mincell then heart_failure_medicaid=.;
+2856      +  if rank<=10;
+2857      +run;
+
+NOTE: There were 1 observations read from the data set WORK.T.
+NOTE: There were 183 observations read from the data set WORK.H.
+NOTE: The data set WORK.R2 has 10 observations and 13 variables.
+NOTE: Compressing data set WORK.R2 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1412.73k
+164                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+      OS Memory           33980.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1176  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     146
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+2858      +title "Hospitals with the most Medicaid-paid adult stays for diabetes and heart failure, 2024";
+2859      +proc print data=work.r2 noobs; run;
+
+NOTE: There were 10 observations read from the data set WORK.R2.
+NOTE: The PROCEDURE PRINT printed page 366.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.01 seconds
+      memory              758.34k
+      OS Memory           33460.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1177  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+2860      +proc export data=work.r2 outfile="&root/exports/request_2_medicaid_hospitals.csv" dbms=csv replace;
+2860     !+                                                                                                    run;
+
+NOTE: Unable to open parameter catalog: SASUSER.PARMS.PARMS.SLIST in update mode. Temporary parameter values will be saved to 
+WORK.PARMS.PARMS.SLIST.
+2861        /**********************************************************************
+2862        *   PRODUCT:   SAS
+2863        *   VERSION:   9.4
+2864        *   CREATOR:   External File Interface
+2865        *   DATE:      22DEC26
+2866        *   DESC:      Generated SAS Datastep Code
+2867        *   TEMPLATE SOURCE:  (None Specified.)
+2868        ***********************************************************************/
+2869           data _null_;
+2870           %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+2871           %let _EFIREC_ = 0;     /* clear export record count macro variable */
+2872           file '/home/uXXXXXXXX/ny-preventable-stays/exports/request_2_medicaid_hospitals.csv' delimiter=',' DSD DROPOVER
+2872     ! lrecl=32767;
+2873           if _n_ = 1 then        /* write column names or labels */
+2874            do;
+2875              put
+2876                 "state_medicaid"
+2877              ','
+2878                 "state_diabetes"
+165                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+2879              ','
+2880                 "state_heart_failure"
+2881              ','
+2882                 "facility_id"
+2883              ','
+2884                 "facility_name"
+2885              ','
+2886                 "region"
+2887              ','
+2888                 "diabetes_medicaid"
+2889              ','
+2890                 "heart_failure_medicaid"
+2891              ','
+2892                 "both_medicaid"
+2893              ','
+2894                 "both_all_payers"
+2895              ','
+2896                 "medicaid_share"
+2897              ','
+2898                 "rank"
+2899              ','
+2900                 "share_of_state"
+2901              ;
+2902            end;
+2903          set  WORK.R2   end=EFIEOD;
+2904              format state_medicaid best12. ;
+2905              format state_diabetes best12. ;
+2906              format state_heart_failure best12. ;
+2907              format facility_id best12. ;
+2908              format facility_name $112. ;
+2909              format region $20. ;
+2910              format diabetes_medicaid best12. ;
+2911              format heart_failure_medicaid best12. ;
+2912              format both_medicaid best12. ;
+2913              format both_all_payers best12. ;
+2914              format medicaid_share best12. ;
+2915              format rank best12. ;
+2916              format share_of_state best12. ;
+2917            do;
+2918              EFIOUT + 1;
+2919              put state_medicaid @;
+2920              put state_diabetes @;
+2921              put state_heart_failure @;
+2922              put facility_id @;
+2923              put facility_name $ @;
+2924              put region $ @;
+2925              put diabetes_medicaid @;
+2926              put heart_failure_medicaid @;
+2927              put both_medicaid @;
+2928              put both_all_payers @;
+2929              put medicaid_share @;
+2930              put rank @;
+2931              put share_of_state ;
+2932              ;
+2933            end;
+2934           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+2935           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+2936           run;
+166                                                        The SAS System                      Monday, December 21, 2026 10:58:52 PM
+
+
+NOTE: The file '/home/uXXXXXXXX/ny-preventable-stays/exports/request_2_medicaid_hospitals.csv' is:
+      Filename=/home/uXXXXXXXX/ny-preventable-stays/exports/request_2_medicaid_hospitals.csv,
+      Owner Name=uXXXXXXXX,Group Name=oda,
+      Access Permission=-rw-r--r--,
+      Last Modified=21Dec2026:22:58:52
+
+NOTE: 11 records were written to the file '/home/uXXXXXXXX/ny-preventable-stays/exports/request_2_medicaid_hospitals.csv'.
+      The minimum record length was 85.
+      The maximum record length was 188.
+NOTE: There were 10 observations read from the data set WORK.R2.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              9253.03k
+      OS Memory           37416.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1178  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     14
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           16
+      
+
+10 records created in /home/uXXXXXXXX/ny-preventable-stays/exports/request_2_medicaid_hospitals.csv from WORK.R2.
+  
+  
+NOTE: "/home/uXXXXXXXX/ny-preventable-stays/exports/request_2_medicaid_hospitals.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.03 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              9253.03k
+      OS Memory           37676.00k
+      Timestamp           12/22/2026 03:58:52 AM
+      Step Count                        1178  Switch Count  7
+      Page Faults                       0
+      Page Reclaims                     759
+      Page Swaps                        0
+      Voluntary Context Switches        47
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           40
+      
+
+2937      +title;
+NOTE: %INCLUDE (level 2) ending.
+NOTE: %INCLUDE (level 1) resuming.

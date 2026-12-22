@@ -1,0 +1,333 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              356.15k
+      OS Memory           32432.00k
+      Timestamp           12/22/2026 03:58:42 AM
+      Step Count                        1030  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     16
+      Page Swaps                        0
+      Voluntary Context Switches        10
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/04_stdrate.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/04_stdrate.sas.
+549       +/*---------------------------------------------------------------------------
+550       +  04_stdrate.sas   Age-adjusted 2024 hospital stay rates, adults, by the
+551       +  patient's area: five boroughs and seven upstate/suburban regions
+552       +
+553       +  Numerator   : stays in seven diagnosis groups (approximation, NOT the PQI)
+554       +  Denominator : ACS 2020-2024 adults, summed from ZIP areas by 3-digit ZIP
+555       +  Standard    : 2000 US standard population, direct method (PROC STDRATE)
+556       +---------------------------------------------------------------------------*/
+557       +/* 3-digit ZIP -> area, by where most of its adults live */
+558       +proc sql;
+49                                                         The SAS System                      Monday, December 21, 2026 10:58:42 PM
+
+559       +  create table work.z3 as
+560       +  select substr(zip,1,3) as zip3 length=3,
+561       +         case when borough ne ' ' then borough else region end as area length=20,
+562       +         sum(pop18) as p
+563       +  from lib.zip_dim where has_population=1
+564       +  group by 1,2 order by zip3, p desc;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set WORK.Z3 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table WORK.Z3 created, with 72 rows and 3 columns.
+
+565       +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9616.93k
+      OS Memory           38564.00k
+      Timestamp           12/22/2026 03:58:42 AM
+      Step Count                        1031  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     338
+      Page Swaps                        0
+      Voluntary Context Switches        40
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+566       +data lib.zip3_area; set work.z3; by zip3; if first.zip3; drop p; run;
+
+NOTE: Compression was disabled for data set LIB.ZIP3_AREA because compression overhead would increase the size of the data set.
+NOTE: There were 72 observations read from the data set WORK.Z3.
+NOTE: The data set LIB.ZIP3_AREA has 51 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              1011.46k
+      OS Memory           33464.00k
+      Timestamp           12/22/2026 03:58:42 AM
+      Step Count                        1032  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     112
+      Page Swaps                        0
+      Voluntary Context Switches        36
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           264
+      
+
+567       +
+568       +/* Census publishes no ZIP-area table for 11717 and 11798. The state total less
+569       +   the sum of all ZIP areas gives their adults; both are in Suffolk County.    */
+570       +proc sql noprint;
+571       +  create table work.areapop0 as
+572       +  select a.area, sum(z.a18_29) as g1, sum(z.a30_49) as g2, sum(z.a50_69) as g3, sum(z.a70) as g4
+573       +  from lib.zip_dim z inner join lib.zip3_area a on substr(z.zip,1,3)=a.zip3
+50                                                         The SAS System                      Monday, December 21, 2026 10:58:42 PM
+
+574       +  where z.has_population=1 group by a.area;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set WORK.AREAPOP0 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table WORK.AREAPOP0 created, with 12 rows and 5 columns.
+
+575       +  create table work.gap as
+576       +  select s.a18_29-t.g1 as g1, s.a30_49-t.g2 as g2, s.a50_69-t.g3 as g3, s.a70-t.g4 as g4
+577       +  from lib.acs_pop(where=(geo_id='0400000US36')) s,
+578       +       (select sum(a18_29) as g1, sum(a30_49) as g2, sum(a50_69) as g3, sum(a70) as g4 from lib.zip_dim where
+578      !+has_population=1) t;
+NOTE: The execution of this query involves performing one or more Cartesian product joins that can not be optimized.
+NOTE: Compressing data set WORK.GAP increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table WORK.GAP created, with 1 rows and 4 columns.
+
+579       +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              7959.06k
+      OS Memory           39740.00k
+      Timestamp           12/22/2026 03:58:42 AM
+      Step Count                        1033  Switch Count  6
+      Page Faults                       0
+      Page Reclaims                     784
+      Page Swaps                        0
+      Voluntary Context Switches        44
+      Involuntary Context Switches      2
+      Block Input Operations            0
+      Block Output Operations           1048
+      
+
+580       +data work.areapop;
+581       +  if _n_=1 then set work.gap(rename=(g1=r1 g2=r2 g3=r3 g4=r4));
+582       +  set work.areapop0;
+583       +  array g{4} g1-g4; array r{4} r1-r4;
+584       +  length age_group $11;
+585       +  do i=1 to 4;
+586       +    age_group=choosec(i,'18-29','30-49','50-69','70 or Older');
+587       +    pop=g{i}; if area='Long Island' then pop+r{i};
+588       +    output;
+589       +  end;
+590       +  keep area age_group pop;
+591       +run;
+
+NOTE: There were 1 observations read from the data set WORK.GAP.
+NOTE: There were 12 observations read from the data set WORK.AREAPOP0.
+NOTE: The data set WORK.AREAPOP has 48 observations and 3 variables.
+NOTE: Compressing data set WORK.AREAPOP increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1562.18k
+      OS Memory           33724.00k
+51                                                         The SAS System                      Monday, December 21, 2026 10:58:42 PM
+
+      Timestamp           12/22/2026 03:58:42 AM
+      Step Count                        1034  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     146
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+592       +
+593       +/* 2000 US standard population, single years of age (SEER/Census P25-1130), summed */
+594       +data lib.std2000;
+595       +  length age_group $11;
+596       +  input age_group $ 1-11 pop comma15.;
+597       +  datalines;
+
+NOTE: Compression was disabled for data set LIB.STD2000 because compression overhead would increase the size of the data set.
+NOTE: The data set LIB.STD2000 has 4 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              522.12k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:42 AM
+      Step Count                        1035  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     78
+      Page Swaps                        0
+      Voluntary Context Switches        35
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           272
+      
+
+602       +;
+603       +run;
+604       +
+605       +proc sql;
+606       +  create table work.num as
+607       +  select a.area, s.age_group, count(*) as stays
+608       +  from lib.sparcs_2024 s inner join lib.zip3_area a on s.zip3=a.zip3
+609       +  where s.drg in (&drgs) and s.age_group ne '0-17'
+610       +  group by a.area, s.age_group;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set WORK.NUM increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table WORK.NUM created, with 48 rows and 3 columns.
+
+611       +  create table lib.area_age as
+612       +  select p.area, p.age_group, coalesce(n.stays,0) as stays, p.pop
+613       +  from work.areapop p left join work.num n on p.area=n.area and p.age_group=n.age_group
+614       +  order by area, age_group;
+NOTE: Compressing data set LIB.AREA_AGE increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table LIB.AREA_AGE created, with 48 rows and 4 columns.
+52                                                         The SAS System                      Monday, December 21, 2026 10:58:42 PM
+
+
+615       +  create table lib.stays_not_placed as
+616       +  select case when zip3='OOS' then 'Out of state' when zip3=' ' then 'ZIP blank (state redaction)' else 'ZIP3 not
+616      !+matched' end as reason length=30,
+617       +         count(*) as stays
+618       +  from lib.sparcs_2024 where drg in (&drgs) and age_group ne '0-17' and zip3 not in (select zip3 from lib.zip3_area)
+619       +  group by 1;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set LIB.STAYS_NOT_PLACED increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table LIB.STAYS_NOT_PLACED created, with 2 rows and 2 columns.
+
+620       +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           1.43 seconds
+      user cpu time       1.31 seconds
+      system cpu time     0.15 seconds
+      memory              20298.59k
+      OS Memory           50020.00k
+      Timestamp           12/22/2026 03:58:43 AM
+      Step Count                        1036  Switch Count  6
+      Page Faults                       0
+      Page Reclaims                     4807
+      Page Swaps                        0
+      Voluntary Context Switches        263
+      Involuntary Context Switches      14
+      Block Input Operations            0
+      Block Output Operations           1584
+      
+
+621       +
+622       +title "Age-adjusted 2024 stays per 100,000 adults, seven diagnosis groups (approximation, not the PQI)";
+623       +ods output StdRate=work.sr;
+624       +proc stdrate data=lib.area_age refdata=lib.std2000 method=direct stat=rate(mult=100000) plots=none;
+625       +  by area;
+626       +  population event=stays total=pop;
+627       +  reference total=pop;
+628       +  strata age_group;
+629       +run;
+
+NOTE: The data set WORK.SR has 12 observations and 13 variables.
+NOTE: Compressing data set WORK.SR increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The PROCEDURE STDRATE printed pages 298-321.
+NOTE: PROCEDURE STDRATE used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              2104.25k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:43 AM
+      Step Count                        1037  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     181
+      Page Swaps                        0
+      Voluntary Context Switches        26
+      Involuntary Context Switches      0
+      Block Input Operations            0
+53                                                         The SAS System                      Monday, December 21, 2026 10:58:43 PM
+
+      Block Output Operations           528
+      
+
+630       +proc print data=work.sr noobs; run;
+
+NOTE: There were 12 observations read from the data set WORK.SR.
+NOTE: The PROCEDURE PRINT printed page 322.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              744.50k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:43 AM
+      Step Count                        1038  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+631       +proc sql;
+632       +  create table lib.area_rates as
+633       +  select r.area, t.stays, t.pop as adults, 1e5*t.stays/t.pop as crude_rate, r.StdRate as adj_rate,
+634       +         r.LowerCL as adj_lo, r.UpperCL as adj_hi
+635       +  from work.sr r inner join
+636       +       (select area, sum(stays) as stays, sum(pop) as pop from lib.area_age group by area) t on r.area=t.area
+637       +  order by adj_rate desc;
+NOTE: SAS threaded sort was used.
+NOTE: Compressing data set LIB.AREA_RATES increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table LIB.AREA_RATES created, with 12 rows and 7 columns.
+
+638       +  select * from lib.area_rates;
+639       +  select * from lib.stays_not_placed;
+640       +quit;
+NOTE: The PROCEDURE SQL printed pages 323-324.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              9322.37k
+      OS Memory           39624.00k
+      Timestamp           12/22/2026 03:58:43 AM
+      Step Count                        1039  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     358
+      Page Swaps                        0
+      Voluntary Context Switches        62
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           528
+      
+
+641       +title;
+54                                                         The SAS System                      Monday, December 21, 2026 10:58:43 PM
+
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.

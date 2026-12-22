@@ -1,0 +1,470 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              357.18k
+      OS Memory           32432.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1013  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     16
+      Page Swaps                        0
+      Voluntary Context Switches        10
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/03_rates.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/03_rates.sas.
+450       +/*---------------------------------------------------------------------------
+451       +  03_rates.sas   Observed-to-expected ratios for every ZIP and county, and
+452       +  exact Poisson funnel limits for the latest year
+453       +
+454       +  The PQI files hold rates, not counts. Counts are rebuilt as
+455       +  rate x ACS adult population / 100,000 and are approximate everywhere.
+456       +  Each measure uses its own age base: 40+ for PQI_05, 18-39 for PQI_15,
+457       +  18+ for the rest.
+458       +---------------------------------------------------------------------------*/
+459       +proc sql;
+460       +  create table work.zpop as
+461       +  select substr(a.geo_id,10) as zip length=10, c.county length=20,
+462       +         a.pop18, a.pop18_39, a.pop40, a.a18_29, a.a30_49, a.a50_69, a.a70
+463       +  from lib.acs_pop a inner join lib.zcta_county c on substr(a.geo_id,10)=c.zip
+464       +  where a.geo_id like '860Z200US%';
+NOTE: Compressing data set WORK.ZPOP increased size by 50.00 percent. 
+      Compressed is 3 pages; un-compressed would require 2 pages.
+NOTE: Table WORK.ZPOP created, with 1824 rows and 9 columns.
+41                                                         The SAS System                      Monday, December 21, 2026 10:58:41 PM
+
+
+465       +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.01 seconds
+      memory              7731.60k
+      OS Memory           39100.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1014  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     486
+      Page Swaps                        0
+      Voluntary Context Switches        21
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           776
+      
+
+466       +data lib.zip_dim;
+467       +  merge lib.zcta_county(in=c) work.zpop(in=p);
+468       +  by zip;
+469       +  length region $20 borough $14;
+470       +  region=put(county,$region.); borough=put(county,$borough.);
+471       +  has_population=(p=1);
+472       +run;
+
+INFO: The variable county on data set LIB.ZCTA_COUNTY will be overwritten by data set WORK.ZPOP.
+NOTE: There were 1826 observations read from the data set LIB.ZCTA_COUNTY.
+NOTE: There were 1824 observations read from the data set WORK.ZPOP.
+NOTE: The data set LIB.ZIP_DIM has 1826 observations and 12 variables.
+NOTE: Compressing data set LIB.ZIP_DIM increased size by 50.00 percent. 
+      Compressed is 3 pages; un-compressed would require 2 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1918.10k
+      OS Memory           33340.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1015  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     148
+      Page Swaps                        0
+      Voluntary Context Switches        47
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           776
+      
+
+473       +
+474       +proc sort data=lib.pqi_zip out=work.f; by zip; where year=&ratio_year and zip ne 'Statewide'; run;
+
+NOTE: Input data set is already sorted; it has been copied to the output data set.
+NOTE: There were 23634 observations read from the data set LIB.PQI_ZIP.
+      WHERE (year=2023) and (zip not = 'Statewide');
+NOTE: The data set WORK.F has 23634 observations and 7 variables.
+NOTE: Compressing data set WORK.F increased size by 16.67 percent. 
+42                                                         The SAS System                      Monday, December 21, 2026 10:58:41 PM
+
+      Compressed is 14 pages; un-compressed would require 12 pages.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.05 seconds
+      user cpu time       0.05 seconds
+      system cpu time     0.01 seconds
+      memory              4175.56k
+      OS Memory           36792.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1016  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     726
+      Page Swaps                        0
+      Voluntary Context Switches        17
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           3592
+      
+
+475       +data lib.zip_funnel;
+476       +  merge work.f(in=a) lib.zip_dim(keep=zip county region borough pop18 pop18_39 pop40);
+477       +  by zip; if a;
+478       +  select (pqi);
+479       +    when ('PQI_05') pop=pop40;
+480       +    when ('PQI_15') pop=pop18_39;
+481       +    otherwise       pop=pop18;
+482       +  end;
+483       +  if pop ne . and observed ne . then approx_obs=round(observed*pop/1e5);
+484       +  if pop ne . and expected ne . then approx_exp=expected*pop/1e5;
+485       +  if approx_exp>0 and approx_obs ne . then do;
+486       +    funnel_ratio=approx_obs/approx_exp;
+487       +    lo998=quantile('POISSON',0.001,approx_exp)/approx_exp;
+488       +    lo95 =quantile('POISSON',0.025,approx_exp)/approx_exp;
+489       +    hi95 =quantile('POISSON',0.975,approx_exp)/approx_exp;
+490       +    hi998=quantile('POISSON',0.999,approx_exp)/approx_exp;
+491       +    if      funnel_ratio>hi998 then status=1;
+492       +    else if funnel_ratio<lo998 then status=5;
+493       +    else if funnel_ratio>hi95  then status=2;
+494       +    else if funnel_ratio<lo95  then status=4;
+495       +    else status=3;
+496       +    z=2*sqrt(approx_exp)*(sqrt(funnel_ratio)-1);
+497       +  end;
+498       +  else status=9;
+499       +  length sample_note $36;
+500       +  if approx_obs=. then sample_note='Not tested: no Census population';
+501       +  else if approx_obs<&minrate then sample_note="Unreliable: fewer than &minrate stays";
+502       +  else sample_note='OK';
+503       +  format status fstatus.;
+504       +run;
+
+NOTE: There were 23634 observations read from the data set WORK.F.
+NOTE: There were 1826 observations read from the data set LIB.ZIP_DIM.
+NOTE: The data set LIB.ZIP_FUNNEL has 23634 observations and 24 variables.
+NOTE: Compressing data set LIB.ZIP_FUNNEL decreased size by 21.28 percent. 
+      Compressed is 37 pages; un-compressed would require 47 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.17 seconds
+      user cpu time       0.15 seconds
+      system cpu time     0.00 seconds
+43                                                         The SAS System                      Monday, December 21, 2026 10:58:41 PM
+
+      memory              5038.18k
+      OS Memory           37436.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1017  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     826
+      Page Swaps                        0
+      Voluntary Context Switches        242
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           9488
+      
+
+505       +
+506       +/* ZIPs vary more than pure chance allows, so the limits are repeated with a
+507       +   multiplicative overdispersion factor (Spiegelhalter 2005): z scores are
+508       +   winsorized at the 10th and 90th percentiles, phi is their mean square.     */
+509       +proc sort data=lib.zip_funnel; by pqi; run;
+
+NOTE: There were 23634 observations read from the data set LIB.ZIP_FUNNEL.
+NOTE: SAS sort was used.
+NOTE: The data set LIB.ZIP_FUNNEL has 23634 observations and 24 variables.
+NOTE: Compressing data set LIB.ZIP_FUNNEL decreased size by 21.28 percent. 
+      Compressed is 37 pages; un-compressed would require 47 pages.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.05 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.01 seconds
+      memory              10043.32k
+      OS Memory           41176.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1018  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     2031
+      Page Swaps                        0
+      Voluntary Context Switches        211
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           9480
+      
+
+510       +proc univariate data=lib.zip_funnel noprint; by pqi; var z;
+511       +  output out=work.q pctlpts=10 90 pctlpre=p; run;
+
+NOTE: Compression was disabled for data set WORK.Q because compression overhead would increase the size of the data set.
+NOTE: The data set WORK.Q has 16 observations and 3 variables.
+NOTE: PROCEDURE UNIVARIATE used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              2681.18k
+      OS Memory           33720.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1019  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     306
+      Page Swaps                        0
+      Voluntary Context Switches        18
+44                                                         The SAS System                      Monday, December 21, 2026 10:58:41 PM
+
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           264
+      
+
+512       +data work.w; merge lib.zip_funnel(keep=pqi z where=(z ne .)) work.q; by pqi; z2=min(max(z,p10),p90)**2; run;
+
+NOTE: There were 23602 observations read from the data set LIB.ZIP_FUNNEL.
+      WHERE z not = .;
+NOTE: There were 16 observations read from the data set WORK.Q.
+NOTE: The data set WORK.W has 23602 observations and 5 variables.
+NOTE: Compressing data set WORK.W increased size by 62.50 percent. 
+      Compressed is 13 pages; un-compressed would require 8 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              4736.48k
+      OS Memory           37052.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1020  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     773
+      Page Swaps                        0
+      Voluntary Context Switches        17
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           3336
+      
+
+513       +proc means data=work.w noprint; by pqi; var z2; output out=work.phi(drop=_type_ _freq_) mean=phi n=zips_tested; run;
+
+NOTE: Compression was disabled for data set WORK.PHI because compression overhead would increase the size of the data set.
+NOTE: There were 23602 observations read from the data set WORK.W.
+NOTE: The data set WORK.PHI has 16 observations and 3 variables.
+NOTE: PROCEDURE MEANS used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              3630.32k
+      OS Memory           34748.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1021  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     434
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           264
+      
+
+514       +data lib.zip_funnel;
+515       +  merge lib.zip_funnel work.phi; by pqi;
+516       +  phi=max(phi,1);
+517       +  if z ne . then do;
+518       +    z_adj=z/sqrt(phi);
+519       +    if      z_adj> 3.0902 then status_adj=1;
+45                                                         The SAS System                      Monday, December 21, 2026 10:58:41 PM
+
+520       +    else if z_adj<-3.0902 then status_adj=5;
+521       +    else if z_adj> 1.9600 then status_adj=2;
+522       +    else if z_adj<-1.9600 then status_adj=4;
+523       +    else status_adj=3;
+524       +  end;
+525       +  else status_adj=9;
+526       +  format status_adj fstatus.;
+527       +run;
+
+NOTE: There were 23634 observations read from the data set LIB.ZIP_FUNNEL.
+NOTE: There were 16 observations read from the data set WORK.PHI.
+NOTE: The data set LIB.ZIP_FUNNEL has 23634 observations and 28 variables.
+NOTE: Compressing data set LIB.ZIP_FUNNEL decreased size by 20.75 percent. 
+      Compressed is 42 pages; un-compressed would require 53 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.05 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.01 seconds
+      memory              4780.71k
+      OS Memory           37052.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1022  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     759
+      Page Swaps                        0
+      Voluntary Context Switches        168
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           10760
+      
+
+528       +
+529       +title "Overall composite, &ratio_year: ZIPs by funnel result, exact limits and widened limits";
+530       +proc freq data=lib.zip_funnel; where pqi='PQI_90'; tables status status_adj status*status_adj / norow nocol nopercent;
+530      !+run;
+
+NOTE: There were 1490 observations read from the data set LIB.ZIP_FUNNEL.
+      WHERE pqi='PQI_90';
+NOTE: The PROCEDURE FREQ printed page 294.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.01 seconds
+      memory              2990.92k
+      OS Memory           33980.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1023  Switch Count  4
+      Page Faults                       0
+      Page Reclaims                     376
+      Page Swaps                        0
+      Voluntary Context Switches        26
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           544
+      
+
+531       +title "Overdispersion factor by measure";
+532       +proc print data=work.phi noobs; run;
+46                                                         The SAS System                      Monday, December 21, 2026 10:58:41 PM
+
+
+NOTE: There were 16 observations read from the data set WORK.PHI.
+NOTE: The PROCEDURE PRINT printed page 295.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              490.25k
+      OS Memory           32692.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1024  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+533       +
+534       +title "Do rebuilt counts add back up to the state rate?";
+535       +proc sql;
+536       +  create table lib.count_check as
+537       +  select sum(approx_obs) as approx_stays, sum(pop18) as adults, 1e5*sum(approx_obs)/sum(pop18) as rebuilt_rate,
+538       +         (select observed from lib.pqi_zip where zip='Statewide' and pqi='PQI_90' and year=&ratio_year) as
+538      !+published_rate,
+539       +         calculated rebuilt_rate/calculated published_rate-1 as difference format=percent8.2
+540       +  from lib.zip_funnel where pqi='PQI_90' and approx_obs ne .;
+NOTE: Compressing data set LIB.COUNT_CHECK increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: Table LIB.COUNT_CHECK created, with 1 rows and 5 columns.
+
+541       +  select * from lib.count_check;
+542       +quit;
+NOTE: The PROCEDURE SQL printed page 296.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.07 seconds
+      user cpu time       0.05 seconds
+      system cpu time     0.01 seconds
+      memory              9373.26k
+      OS Memory           41404.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1025  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     887
+      Page Swaps                        0
+      Voluntary Context Switches        49
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+543       +
+544       +title "The ten highest rates, tested";
+545       +proc sort data=lib.zip_funnel out=work.top; where pqi='PQI_90'; by descending observed; run;
+
+NOTE: There were 1490 observations read from the data set LIB.ZIP_FUNNEL.
+47                                                         The SAS System                      Monday, December 21, 2026 10:58:41 PM
+
+      WHERE pqi='PQI_90';
+NOTE: SAS sort was used.
+NOTE: The data set WORK.TOP has 1490 observations and 28 variables.
+NOTE: Compressing data set WORK.TOP decreased size by 0.00 percent. 
+      Compressed is 4 pages; un-compressed would require 4 pages.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              3951.31k
+      OS Memory           35016.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1026  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     392
+      Page Swaps                        0
+      Voluntary Context Switches        17
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+546       +data lib.top10; set work.top(obs=10); run;
+
+NOTE: There were 10 observations read from the data set WORK.TOP.
+NOTE: The data set LIB.TOP10 has 10 observations and 28 variables.
+NOTE: Compressing data set LIB.TOP10 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1351.95k
+      OS Memory           33208.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1027  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     175
+      Page Swaps                        0
+      Voluntary Context Switches        39
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+547       +proc print data=lib.top10 noobs; var zip county observed oe_ratio pop18 status status_adj sample_note; run;
+
+NOTE: There were 10 observations read from the data set LIB.TOP10.
+NOTE: The PROCEDURE PRINT printed page 297.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              676.29k
+      OS Memory           32692.00k
+      Timestamp           12/22/2026 03:58:41 AM
+      Step Count                        1028  Switch Count  0
+      Page Faults                       0
+48                                                         The SAS System                      Monday, December 21, 2026 10:58:41 PM
+
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        7
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+548       +title;
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.

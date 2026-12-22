@@ -73,8 +73,9 @@ quit;
 
 title "Age-adjusted 2024 stays per 100,000 adults, seven diagnosis groups (approximation, not the PQI)";
 ods output StdRate=work.sr;
-proc stdrate data=lib.area_age refdata=lib.std2000 method=direct stat=rate(mult=100000);
-  population group=area event=stays total=pop;
+proc stdrate data=lib.area_age refdata=lib.std2000 method=direct stat=rate(mult=100000) plots=none;
+  by area;
+  population event=stays total=pop;
   reference total=pop;
   strata age_group;
 run;

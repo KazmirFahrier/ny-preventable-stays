@@ -1,0 +1,655 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              357.09k
+      OS Memory           32944.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1093  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     16
+      Page Swaps                        0
+      Voluntary Context Switches        10
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: %INCLUDE (level 3) file /home/uXXXXXXXX/ny-preventable-stays/sas/07_suppress.sas is file 
+      /home/uXXXXXXXX/ny-preventable-stays/sas/07_suppress.sas.
+802       +/*---------------------------------------------------------------------------
+803       +  07_suppress.sas   One macro for the small-cell and reliability rules.
+804       +  Every published table goes through it before export, and every cell it
+805       +  blanks is written to lib.suppression_log.
+806       +
+807       +    count 1-10 : the count and everything computed from it are blanked
+808       +    count <20  : kept, and flagged Unreliable
+809       +
+810       +  %suppress(in, out, count=, vars=, id=)
+811       +    count = variable holding the number of stays
+812       +    vars  = other variables to blank when the count is suppressed
+813       +    id    = variables that name the cell, for the log
+814       +---------------------------------------------------------------------------*/
+815       +proc sql;
+816       +  create table lib.suppression_log (table_name char(32), cell char(200), rule char(40));
+NOTE: Table LIB.SUPPRESSION_LOG created, with 0 rows and 3 columns.
+79                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+817       +quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              552.29k
+      OS Memory           33204.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1094  Switch Count  1
+      Page Faults                       0
+      Page Reclaims                     78
+      Page Swaps                        0
+      Voluntary Context Switches        40
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           520
+      
+
+818       +
+819       +%macro suppress(in, out, count=, vars=, id=);
+820       +  data lib.&out(drop=table_name cell rule) work._log(keep=table_name cell rule);
+821       +    set lib.&in;
+822       +    length suppressed 3 reliability $12 table_name $32 cell $200 rule $40;
+823       +    table_name="&out"; cell=catx(' | ', of &id); rule="Count of 1 to &mincell";
+824       +    suppressed=(1<=&count<=&mincell);
+825       +    if suppressed then reliability='Suppressed';
+826       +    else if &count=. then reliability='Not tested';
+827       +    else if &count<&minrate then reliability='Unreliable';
+828       +    else reliability='OK';
+829       +    if suppressed then do;
+830       +      output work._log;
+831       +      call missing(&count %if %length(&vars) %then %do; %local i; %do i=1 %to %sysfunc(countw(&vars)); , %scan(&vars,&i)
+831      !+%end; %end;);
+832       +    end;
+833       +    output lib.&out;
+834       +  run;
+835       +  proc append base=lib.suppression_log data=work._log force; run;
+836       +%mend;
+837       +
+838       +%suppress(cost_condition,        x_condition,        count=stays, vars=median_los median_cost mean_los mean_cost
+838      !+medicaid_share sum_cost medicaid_stays, id=condition)
+
+NOTE: There were 7 observations read from the data set LIB.COST_CONDITION.
+NOTE: The data set LIB.X_CONDITION has 7 observations and 11 variables.
+NOTE: Compressing data set LIB.X_CONDITION increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK._LOG has 0 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1564.01k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1095  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     176
+      Page Swaps                        0
+80                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      Voluntary Context Switches        51
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+
+NOTE: Appending WORK._LOG to LIB.SUPPRESSION_LOG.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:46 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:46 Finished updating BASE file
+ 
+NOTE: There were 0 observations read from the data set WORK._LOG.
+NOTE: 0 observations added.
+NOTE: The data set LIB.SUPPRESSION_LOG has 0 observations and 3 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.01 seconds
+      memory              1151.95k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1096  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+      Voluntary Context Switches        14
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           272
+      
+
+839       +%suppress(cost_region,           x_region,           count=stays, vars=median_los median_cost mean_los mean_cost
+839      !+medicaid_share sum_cost medicaid_stays, id=region)
+
+NOTE: There were 9 observations read from the data set LIB.COST_REGION.
+NOTE: The data set LIB.X_REGION has 9 observations and 11 variables.
+NOTE: Compressing data set LIB.X_REGION increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK._LOG has 0 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1564.21k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1097  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     176
+      Page Swaps                        0
+      Voluntary Context Switches        51
+81                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+
+NOTE: Appending WORK._LOG to LIB.SUPPRESSION_LOG.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:46 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:46 Finished updating BASE file
+ 
+NOTE: There were 0 observations read from the data set WORK._LOG.
+NOTE: 0 observations added.
+NOTE: The data set LIB.SUPPRESSION_LOG has 0 observations and 3 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1151.95k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1098  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+      Voluntary Context Switches        14
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           272
+      
+
+840       +%suppress(cost_region_condition, x_region_condition, count=stays, vars=median_los median_cost mean_los mean_cost
+840      !+medicaid_share sum_cost medicaid_stays, id=region condition)
+
+NOTE: There were 63 observations read from the data set LIB.COST_REGION_CONDITION.
+NOTE: The data set LIB.X_REGION_CONDITION has 63 observations and 12 variables.
+NOTE: Compressing data set LIB.X_REGION_CONDITION increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK._LOG has 2 observations and 3 variables.
+NOTE: Compressing data set WORK._LOG increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1565.40k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1099  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     175
+      Page Swaps                        0
+82                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      Voluntary Context Switches        50
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+
+NOTE: Appending WORK._LOG to LIB.SUPPRESSION_LOG.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:46 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:46 Finished updating BASE file
+ 
+NOTE: There were 2 observations read from the data set WORK._LOG.
+NOTE: 2 observations added.
+NOTE: The data set LIB.SUPPRESSION_LOG has 2 observations and 3 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1151.95k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1100  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+      Voluntary Context Switches        18
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           528
+      
+
+841       +%suppress(cost_payer,            x_payer,            count=stays, vars=median_los median_cost mean_los mean_cost
+841      !+medicaid_share sum_cost medicaid_stays, id=payer)
+
+NOTE: There were 6 observations read from the data set LIB.COST_PAYER.
+NOTE: The data set LIB.X_PAYER has 6 observations and 11 variables.
+NOTE: Compressing data set LIB.X_PAYER increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK._LOG has 0 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1563.87k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1101  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     176
+      Page Swaps                        0
+      Voluntary Context Switches        49
+83                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+
+NOTE: Appending WORK._LOG to LIB.SUPPRESSION_LOG.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:46 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:46 Finished updating BASE file
+ 
+NOTE: There were 0 observations read from the data set WORK._LOG.
+NOTE: 0 observations added.
+NOTE: The data set LIB.SUPPRESSION_LOG has 2 observations and 3 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              1151.95k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1102  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+      Voluntary Context Switches        19
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           528
+      
+
+842       +%suppress(cost_hospital,         x_hospital,         count=stays, vars=median_los median_cost mean_los mean_cost
+842      !+medicaid_share sum_cost medicaid_stays, id=facility_name)
+
+NOTE: There were 186 observations read from the data set LIB.COST_HOSPITAL.
+NOTE: The data set LIB.X_HOSPITAL has 186 observations and 13 variables.
+NOTE: Compressing data set LIB.X_HOSPITAL increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK._LOG has 4 observations and 3 variables.
+NOTE: Compressing data set WORK._LOG increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1567.42k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1103  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     170
+      Page Swaps                        0
+84                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      Voluntary Context Switches        50
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+
+NOTE: Appending WORK._LOG to LIB.SUPPRESSION_LOG.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:46 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:46 Finished updating BASE file
+ 
+NOTE: There were 4 observations read from the data set WORK._LOG.
+NOTE: 4 observations added.
+NOTE: The data set LIB.SUPPRESSION_LOG has 6 observations and 3 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1151.95k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1104  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+      Voluntary Context Switches        18
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           528
+      
+
+843       +%suppress(area_rates,            x_area_rates,       count=stays, vars=crude_rate adj_rate adj_lo adj_hi, id=area)
+
+NOTE: There were 12 observations read from the data set LIB.AREA_RATES.
+NOTE: The data set LIB.X_AREA_RATES has 12 observations and 9 variables.
+NOTE: Compressing data set LIB.X_AREA_RATES increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK._LOG has 0 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1565.20k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1105  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     176
+      Page Swaps                        0
+      Voluntary Context Switches        50
+      Involuntary Context Switches      0
+85                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+
+NOTE: Appending WORK._LOG to LIB.SUPPRESSION_LOG.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:46 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:46 Finished updating BASE file
+ 
+NOTE: There were 0 observations read from the data set WORK._LOG.
+NOTE: 0 observations added.
+NOTE: The data set LIB.SUPPRESSION_LOG has 6 observations and 3 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1151.95k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1106  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+      Voluntary Context Switches        18
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           528
+      
+
+844       +
+845       +/* A hospital can pass on total stays while its Medicaid count is 1 to 10 */
+846       +data lib.x_hospital(drop=table_name cell rule) work._log2(keep=table_name cell rule);
+847       +  set lib.x_hospital;
+848       +  length table_name $32 cell $200 rule $40;
+849       +  if 1<=medicaid_stays<=&mincell then do;
+850       +    table_name='x_hospital'; cell=catx(' | ',facility_name,'Medicaid stays'); rule="Count of 1 to &mincell";
+851       +    output work._log2; call missing(medicaid_stays, medicaid_share);
+852       +  end;
+853       +  output lib.x_hospital;
+854       +run;
+
+NOTE: There were 186 observations read from the data set LIB.X_HOSPITAL.
+NOTE: The data set LIB.X_HOSPITAL has 186 observations and 13 variables.
+NOTE: Compressing data set LIB.X_HOSPITAL increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK._LOG2 has 24 observations and 3 variables.
+NOTE: Compressing data set WORK._LOG2 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+86                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      system cpu time     0.00 seconds
+      memory              1567.01k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1107  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     170
+      Page Swaps                        0
+      Voluntary Context Switches        47
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+855       +proc append base=lib.suppression_log data=work._log2 force; run;
+
+NOTE: Appending WORK._LOG2 to LIB.SUPPRESSION_LOG.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:46 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 2 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:46 Finished updating BASE file
+ 
+NOTE: There were 24 observations read from the data set WORK._LOG2.
+NOTE: 24 observations added.
+NOTE: The data set LIB.SUPPRESSION_LOG has 30 observations and 3 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.01 seconds
+      memory              1151.95k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1108  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     116
+      Page Swaps                        0
+      Voluntary Context Switches        19
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           528
+      
+
+856       +
+857       +/* ZIP funnel: rebuilt counts of 1 to 10 are blanked. The published rate and ratio
+858       +   stay, because the state itself releases them, and they carry the flag.       */
+859       +%suppress(zip_funnel, x_zip_funnel, count=approx_obs, vars=funnel_ratio, id=zip pqi)
+
+NOTE: There were 23634 observations read from the data set LIB.ZIP_FUNNEL.
+NOTE: The data set LIB.X_ZIP_FUNNEL has 23634 observations and 30 variables.
+NOTE: Compressing data set LIB.X_ZIP_FUNNEL decreased size by 21.43 percent. 
+      Compressed is 44 pages; un-compressed would require 56 pages.
+NOTE: The data set WORK._LOG has 10226 observations and 3 variables.
+NOTE: Compressing data set WORK._LOG decreased size by 68.18 percent. 
+87                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      Compressed is 7 pages; un-compressed would require 22 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.07 seconds
+      user cpu time       0.03 seconds
+      system cpu time     0.01 seconds
+      memory              5529.18k
+      OS Memory           39100.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1109  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     1002
+      Page Swaps                        0
+      Voluntary Context Switches        239
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           13080
+      
+
+
+NOTE: Appending WORK._LOG to LIB.SUPPRESSION_LOG.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:46 Reading DATA file, updating BASE file
+INFO: Starting data set size is 2 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 7 pages, 5 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:46 Finished updating BASE file
+ 
+NOTE: There were 10226 observations read from the data set WORK._LOG.
+NOTE: 10226 observations added.
+NOTE: The data set LIB.SUPPRESSION_LOG has 10256 observations and 3 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              2510.53k
+      OS Memory           34364.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1110  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     276
+      Page Swaps                        0
+      Voluntary Context Switches        42
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1808
+      
+
+860       +%suppress(top10,      x_top10,      count=approx_obs, vars=funnel_ratio, id=zip pqi)
+
+NOTE: There were 10 observations read from the data set LIB.TOP10.
+NOTE: The data set LIB.X_TOP10 has 10 observations and 30 variables.
+NOTE: Compressing data set LIB.X_TOP10 increased size by 100.00 percent. 
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: The data set WORK._LOG has 3 observations and 3 variables.
+NOTE: Compressing data set WORK._LOG increased size by 100.00 percent. 
+88                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      Compressed is 2 pages; un-compressed would require 1 pages.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1598.89k
+      OS Memory           33724.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1111  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     175
+      Page Swaps                        0
+      Voluntary Context Switches        51
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           1040
+      
+
+
+NOTE: Appending WORK._LOG to LIB.SUPPRESSION_LOG.
+ 
+INFO: Engine's fast-append process in use.
+INFO: 03:58:46 Reading DATA file, updating BASE file
+INFO: Starting data set size is 7 pages
+INFO: Engine's block-read  method cannot be used because:
+INFO:   -  The file is compressed
+INFO: Ending data set size is 7 pages, 0 added.
+INFO: 00:00:00 Elapsed time
+INFO: 03:58:46 Finished updating BASE file
+ 
+NOTE: There were 3 observations read from the data set WORK._LOG.
+NOTE: 3 observations added.
+NOTE: The data set LIB.SUPPRESSION_LOG has 10259 observations and 3 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              1791.95k
+      OS Memory           34364.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1112  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     276
+      Page Swaps                        0
+      Voluntary Context Switches        23
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           784
+      
+
+861       +
+862       +title "Suppressed cells by table";
+863       +proc freq data=lib.suppression_log; tables table_name*rule / norow nocol nopercent; run;
+
+NOTE: There were 10259 observations read from the data set LIB.SUPPRESSION_LOG.
+NOTE: The PROCEDURE FREQ printed page 344.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+89                                                         The SAS System                      Monday, December 21, 2026 10:58:46 PM
+
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              1889.96k
+      OS Memory           34364.00k
+      Timestamp           12/22/2026 03:58:46 AM
+      Step Count                        1113  Switch Count  4
+      Page Faults                       0
+      Page Reclaims                     342
+      Page Swaps                        0
+      Voluntary Context Switches        26
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           536
+      
+
+864       +title;
+NOTE: %INCLUDE (level 3) ending.
+NOTE: %INCLUDE (level 2) resuming.

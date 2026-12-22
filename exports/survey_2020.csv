@@ -1,0 +1,21 @@
+measure,domain,n,pct,se,lo,hi,rse,reliability
+Ever told they have diabetes,All adults,8761,12.0202,0.5395,10.9626,13.0778,0.0448863598,OK
+Ever told they have diabetes,Income 200% to 399%,1530,12.0053,1.3574,9.3444,14.6662,0.1130698737,OK
+Ever told they have diabetes,Income 400% or more,3459,7.4465,0.7036,6.0672,8.8258,0.0944915394,OK
+Ever told they have diabetes,Income under 200% of poverty,3772,16.0010,0.9156,14.2061,17.7959,0.057224243,OK
+Ever told they have high blood pressure,All adults,8757,25.5623,0.6933,24.2033,26.9213,0.0271206735,OK
+Ever told they have high blood pressure,Income 200% to 399%,1531,26.9392,1.7292,23.5496,30.3288,0.0641879764,OK
+Ever told they have high blood pressure,Income 400% or more,3460,19.1845,1.0068,17.2110,21.1580,0.0524783688,OK
+Ever told they have high blood pressure,Income under 200% of poverty,3766,30.6322,1.1124,28.4517,32.8128,0.0363139704,OK
+Has a personal doctor,All adults,8742,71.0119,0.7471,69.5474,72.4765,0.0105210995,OK
+Has a personal doctor,Income 200% to 399%,1527,72.9664,1.8303,69.3785,76.5543,0.0250847602,OK
+Has a personal doctor,Income 400% or more,3455,70.2780,1.2115,67.9033,72.6528,0.0172380738,OK
+Has a personal doctor,Income under 200% of poverty,3760,70.9646,1.1136,68.7816,73.1475,0.0156923642,OK
+Has health insurance,All adults,8529,87.2383,0.5430,86.1739,88.3028,0.0062245355,OK
+Has health insurance,Income 200% to 399%,1500,88.2939,1.2274,85.8878,90.6999,0.0139015176,OK
+Has health insurance,Income 400% or more,3415,92.9286,0.6279,91.6977,94.1595,0.0067568947,OK
+Has health insurance,Income under 200% of poverty,3614,81.7611,0.9725,79.8548,83.6674,0.0118938705,OK
+Needed medical care but did not get it,All adults,8733,12.4418,0.5605,11.3430,13.5406,0.0450530045,OK
+Needed medical care but did not get it,Income 200% to 399%,1523,11.0645,1.3890,8.3417,13.7873,0.125538115,OK
+Needed medical care but did not get it,Income 400% or more,3452,10.0829,0.8291,8.4576,11.7082,0.0822312431,OK
+Needed medical care but did not get it,Income under 200% of poverty,3758,14.9771,0.8900,13.2324,16.7218,0.0594267663,OK

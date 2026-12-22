@@ -1,0 +1,11 @@
+trap,rows,fix
+"ZIP 06390 stored as 6390 (leading zero lost), 2013-2015",53,Padded to five digits
+Statewide label written as STATEWIDE in older ZIP rows,142,Standardized to Statewide
+"Composite codes PQI_96, 97, 98 used in some years for S01, S02, S03 (ZIP file)",9369,Mapped to the S codes by matching measure name
+Same composite codes (county file),378,Mapped to the S codes by matching measure name
+ZIP rows with no expected rate,181,Kept; observed-to-expected ratio left blank
+ZIP rows with no observed rate,163,"Kept as blank, never treated as zero"
+"County rows labelled Hamilton/Schuyler, 2009-2012: two different rows, one label",144,Dropped: the file does not say which row is which county
+County rows with no expected rate,18,Kept; ratio left blank
+2024 stays with no hospital ID (state redaction),5295,"Kept in state totals, left out of hospital tables"
+2024 stays with length of stay stored as 120+,2404,Read as 120 and flagged; medians are unaffected
