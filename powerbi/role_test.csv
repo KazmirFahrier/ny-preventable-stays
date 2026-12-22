@@ -1,0 +1,10 @@
+role,regions_visible,stays_in_power_bi,stays_in_sas,match,counties_visible,hospitals_visible
+(no role),9,179746,179746,yes,62,187
+Region New York City,1,75086,75086,yes,5,52
+Region Long Island,1,29358,29358,yes,2,22
+Region Hudson Valley,1,21192,21192,yes,7,27
+Region Capital and Adirondacks,1,12514,12514,yes,17,21
+Region Central NY,1,13202,13202,yes,11,22
+Region Finger Lakes,1,13364,13364,yes,9,15
+Region Southern Tier,1,2873,2873,yes,3,4
+Region Western NY,1,12033,12033,yes,8,23
