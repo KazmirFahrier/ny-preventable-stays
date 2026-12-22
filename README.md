@@ -24,6 +24,7 @@ Start with the [four-page data brief](brief/preventable_ny_brief.pdf).
 | [Analysis programs](sas) | Import, checks, rates, age adjustment, survey estimates, suppression, exports | SAS |
 | [Run logs](logs) | The saved log of every program, with no errors or warnings | SAS |
 | [Scorecard](powerbi) | Counties, hospitals with drill-through, data quality, one security role per region | Power BI |
+| [Request workbook](excel/preventable_ny_requests.xlsx) | Pick a borough, county or ZIP and get a ready answer and a one-page profile. Pivot tables with slicers; refreshes from the SAS files | Excel, Power Query |
 | [Three data requests](requests) | A council office, a program manager and a press officer each ask a question. Each gets one page with the answer, the code and the caveats | SAS |
 | [Exports](exports) | The only source of numbers for every chart, page and dashboard | CSV from SAS |
 
@@ -33,6 +34,7 @@ The three answers: [District 17 ZIP codes](requests/request_1_council_district.p
 
 - **Against the state's own totals.** The file of 2,196,737 discharges is 0.06% below the state's facility table. Of 213 hospitals, 126 match within 0.5%. Another 79 have a larger gap with a likely reason, and [8 have a gap I could not explain](exports/qa_hospital_reconciliation.csv).
 - **Against a second build.** I rebuilt the main tables in Python and compared them with SAS. They agree except for rounding, 7 of 23,634 borderline labels, and the county assigned to two ZIPs.
+- **Excel.** All 23,634 ZIP rows and 15,728 county rows in the workbook equal the SAS files. A changed file flowed through every tab on Refresh All.
 - **Security roles.** Each of the 8 Power BI region roles [returns exactly the SAS total for its region](powerbi/role_test.csv).
 - **Traps in the source files.** Codes that change between years, a lost leading zero, lengths of stay stored as "120 +" and more are [logged with their fixes](exports/qa_trap_log.csv).
 
@@ -55,7 +57,8 @@ The three answers: [District 17 ZIP codes](requests/request_1_council_district.p
 
 1. Open a free [SAS OnDemand for Academics](https://welcome.oda.sas.com/) account and upload `sas/` and `requests/` to a folder named `ny-preventable-stays` in your home folder.
 2. Run `sas/run_all.sas`. It downloads the data and writes the exports and logs. Then run the three programs in `requests/`.
-3. To see the scorecard, open `powerbi/PreventableNY.pbip` in Power BI Desktop and set the `DataFolder` parameter to your `exports` folder, ending with a backslash.
+3. For the workbook, set the folder in cell C5 of its first tab and choose Data > Refresh All. [This script](excel/build_workbook.ps1) builds it from scratch.
+4. To see the scorecard, open `powerbi/PreventableNY.pbip` in Power BI Desktop and set the `DataFolder` parameter to your `exports` folder, ending with a backslash.
 
 Data sources and the rules taken from them are in [docs/SOURCES.md](docs/SOURCES.md).
 
