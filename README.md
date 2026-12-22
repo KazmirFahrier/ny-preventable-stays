@@ -2,13 +2,17 @@
 
 **The Bronx had 39% more preventable hospital stays than expected in 2023. Brooklyn had 15% fewer.**
 
-![Map of New York ZIP codes colored by observed divided by expected preventable stays, 2023. High ratios cluster in the Bronx and several upstate cities.](docs/images/map.png)
+[![Animation of the Tableau atlas: the state map, a New York City view, the list of 16 measures, a ZIP trend on hover, and the funnel and county charts.](docs/images/atlas.gif)](https://public.tableau.com/views/PreventableNY/ZIPatlas)
+
+**[Open the interactive ZIP atlas on Tableau Public](https://public.tableau.com/views/PreventableNY/ZIPatlas)** and look up any ZIP code.
 
 Some hospital stays can often be avoided with good care outside the hospital: diabetes complications, asthma, heart failure, high blood pressure, pneumonia and urinary infections. This project measures where they happen in New York State, for every ZIP code and county, from public data. It also shows which differences are too small to trust.
 
 Start with the [four-page data brief](brief/preventable_ny_brief.pdf).
 
 ## What the data shows
+
+![Map of New York ZIP codes colored by observed divided by expected preventable stays, 2023. High ratios cluster in the Bronx and several upstate cities.](docs/images/map.png)
 
 - **The gap is wide.** Counties ranged from 0.53 times their expected rate (Tompkins) to 1.73 times (Cortland) in 2023. The state had 1,105 stays per 100,000 adults.
 - **Few ZIPs clearly stand out.** 151 of 1,490 ZIPs had at least 1.5 times the expected stays, but only 35 pass a strict test that allows for chance and for ordinary differences between places. 14 of the 35 are in the Bronx.
@@ -23,6 +27,7 @@ Start with the [four-page data brief](brief/preventable_ny_brief.pdf).
 | [Data brief](brief/preventable_ny_brief.pdf) | Four pages: findings, map, boroughs, methods | SAS results, Python charts |
 | [Analysis programs](sas) | Import, checks, rates, age adjustment, survey estimates, suppression, exports | SAS |
 | [Run logs](logs) | The saved log of every program, with no errors or warnings | SAS |
+| [ZIP atlas](https://public.tableau.com/views/PreventableNY/ZIPatlas) ([data files](tableau)) | Map of 16 measures with a ZIP lookup, a funnel chart for chance, county trends and a methods page | Tableau |
 | [Scorecard](powerbi/preventable_ny_scorecard.pdf) ([project files](powerbi)) | Counties, hospitals with drill-through, data quality, one security role per region | Power BI |
 | [Request workbook](excel/preventable_ny_requests.xlsx) | Pick a borough, county or ZIP and get a ready answer and a one-page profile. Pivot tables with slicers; refreshes from the SAS files | Excel, Power Query |
 | [Three data requests](requests) | A council office, a program manager and a press officer each ask a question. Each gets one page with the answer, the code and the caveats | SAS |
