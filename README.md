@@ -28,6 +28,8 @@ Start with the [four-page data brief](brief/preventable_ny_brief.pdf).
 | [Three data requests](requests) | A council office, a program manager and a press officer each ask a question. Each gets one page with the answer, the code and the caveats | SAS |
 | [Exports](exports) | The only source of numbers for every chart, page and dashboard | CSV from SAS |
 
+![Animation of the Power BI scorecard: county table, hospital costs and data quality pages.](docs/images/scorecard.gif)
+
 The three answers: [District 17 ZIP codes](requests/request_1_council_district.pdf), [Medicaid stays by hospital](requests/request_2_medicaid_hospitals.pdf) and [is the Bronx getting better?](requests/request_3_bronx_trend.pdf)
 
 ## How the numbers were checked
@@ -35,13 +37,14 @@ The three answers: [District 17 ZIP codes](requests/request_1_council_district.p
 - **Against the state's own totals.** The file of 2,196,737 discharges is 0.06% below the state's facility table. Of 213 hospitals, 126 match within 0.5%. Another 79 have a larger gap with a likely reason, and [8 have a gap I could not explain](exports/qa_hospital_reconciliation.csv).
 - **Against a second build.** I rebuilt the main tables in Python and compared them with SAS. They agree except for rounding, 7 of 23,634 borderline labels, and the county assigned to two ZIPs.
 - **Excel.** All 23,634 ZIP rows and 15,728 county rows in the workbook equal the SAS files. A changed file flowed through every tab on Refresh All.
+- **Across tools.** 20 rates and their ratios, read back from Excel, the Tableau data and Power BI, [compared with SAS](docs/cross_tool_check.csv). All 20 rates are equal. 18 ratios are equal and 2 differ by 0.01 from rounding.
 - **Security roles.** Each of the 8 Power BI region roles [returns exactly the SAS total for its region](powerbi/role_test.csv).
 - **Traps in the source files.** Codes that change between years, a lost leading zero, lengths of stay stored as "120 +" and more are [logged with their fixes](exports/qa_trap_log.csv).
 
 ## Methods in brief
 
 - **Observed ÷ expected.** The state publishes both rates. Its expected rate accounts for age, sex, and race and ethnicity.
-- **Funnel limits.** Exact Poisson limits at 95% and 99.8%, then widened for overdispersion (Spiegelhalter's method, factor 5.6).
+- **Funnel limits.** Exact Poisson limits at 95% and 99.8%, then widened for overdispersion (Spiegelhalter's method, factor 5.6 for the overall measure).
 - **Age adjustment.** Direct method, `PROC STDRATE`, 2000 US standard population.
 - **Survey estimates.** `PROC SURVEYFREQ` with the survey's strata and weights, checked against the NYC Health Department's reliability rules.
 - **Small numbers.** Counts of 1 to 10 are suppressed. Rates based on fewer than 20 stays are marked unreliable. [Suppression log](exports/qa_suppression_log.csv).
