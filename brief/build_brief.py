@@ -74,7 +74,7 @@ footer{{position:absolute;left:.7in;right:.7in;bottom:.36in;font-size:7.9pt;colo
 <li><b>Age adjustment</b> uses the direct method and the 2000 US standard population, in four adult age groups.</li></ul>
 <h3>Checks and limits</h3><ul>
 <li><b>Hospital totals.</b> The 2024 records hold {n(tot.all_rows)} stays, {pct(abs(tot.gap_pct),2)} fewer than the state's facility table. {rc['Within 0.5%']} of {len(recon)} hospitals match within 0.5%. {rc['Over 0.5%, explained']} have a larger gap with a likely reason, and {rc['Over 0.5%, not explained']} have a gap this project could not explain.</li>
-<li><b>Small numbers.</b> Counts of 1 to 10 are suppressed, and rates based on fewer than 20 stays are marked unreliable. {small} ZIPs fall under one of these rules for the overall measure. {['No','One','Two','Three'][untested]} more could not be tested because the Census Bureau published no population estimate for them.</li>
+<li><b>Small numbers.</b> Counts of 1 to 10 are left blank, and rates based on fewer than 20 stays are marked unreliable. The blanks are a caution for readers, not privacy protection: the data is public and the state's own rates are kept. {small} ZIPs fall under one of these rules for the overall measure. {['No','One','Two','Three'][untested]} more could not be tested because the Census Bureau published no population estimate for them.</li>
 <li><b>Diagnosis groups are not the official measure.</b> The official one uses diagnosis codes the public file leaves out. {n(np_.stays.sum())} stays from out of state or with no ZIP are not in the area rates.</li>
 <li><b>The brief describes; it does not explain.</b> It says where rates are high, not why.</li></ul>
 <h3>Sources</h3>
