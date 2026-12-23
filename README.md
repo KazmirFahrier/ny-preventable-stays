@@ -42,14 +42,14 @@ The three answers: [District 17 ZIP codes](requests/request_1_council_district.p
 - **Against the state's own totals.** The file of 2,196,737 discharges is 0.06% below the state's facility table. Of 213 hospitals, 126 match within 0.5%. Another 79 have a larger gap with a likely reason, and [8 have a gap I could not explain](exports/qa_hospital_reconciliation.csv).
 - **Against a second build.** I rebuilt the main tables in Python and compared them with SAS. They agree except for rounding, 7 of 23,634 borderline labels, and the county assigned to two ZIPs.
 - **Excel.** All 23,634 ZIP rows and 15,728 county rows in the workbook equal the SAS files. A changed file flowed through every tab on Refresh All.
-- **Across tools.** 20 rates and their ratios, read back from Excel, the Tableau data and Power BI, [compared with SAS](docs/cross_tool_check.csv). All 20 rates are equal. 18 ratios are equal and 2 differ by 0.01 from rounding.
+- **Across tools.** The rates and ratios of 10 ZIPs and 10 counties, read back from Excel and the Tableau data, [compared with SAS](docs/cross_tool_check.csv). The 10 counties were read back from Power BI too. All 20 rates are equal. 18 ratios are equal and 2 differ by 0.01 from rounding.
 - **Security roles.** Each of the 8 Power BI region roles [returns exactly the SAS total for its region](powerbi/role_test.csv).
 - **Traps in the source files.** Codes that change between years, a lost leading zero, lengths of stay stored as "120 +" and more are [logged with their fixes](exports/qa_trap_log.csv).
 
 ## Methods in brief
 
 - **Observed ÷ expected.** The state publishes both rates. Its expected rate accounts for age, sex, and race and ethnicity.
-- **Funnel limits.** Exact Poisson limits at 95% and 99.8%, then widened for overdispersion (Spiegelhalter's method, factor 5.6 for the overall measure).
+- **Funnel limits.** Two separate tests, each at 95% and 99.8%. The chance-only limits are exact Poisson limits. The widened limits use a z score on the square-root scale, divided by the square root of an overdispersion factor (Spiegelhalter's method, factor 5.6 for the overall measure).
 - **Age adjustment.** Direct method, `PROC STDRATE`, 2000 US standard population.
 - **Survey estimates.** `PROC SURVEYFREQ` with the survey's strata and weights, checked against the NYC Health Department's reliability rules.
 - **Small numbers.** Counts of 1 to 10 are suppressed. Rates based on fewer than 20 stays are marked unreliable. [Suppression log](exports/qa_suppression_log.csv).
@@ -58,7 +58,11 @@ The three answers: [District 17 ZIP codes](requests/request_1_council_district.p
 
 - **ZIP stay counts are approximate.** They are rebuilt from published rates and Census population. Added up, they give a state rate 0.9% above the published one.
 - **The seven diagnosis groups are not the official measure.** The official one uses diagnosis codes that the public file leaves out.
-- **Costs are estimates.** They are charges times each hospital's cost ratio, not what anyone paid.
+- **The list of 35 ZIPs depends on the method.** The overdispersion factor is estimated after pulling in the most extreme 10% of ZIPs at each end. With 5% the list has 25 ZIPs, and with 20% it has 71. Adding the extra spread to the limits, in place of multiplying by it, gives 27 ZIPs, 5 of them in the Bronx. Read the 35 as a shortlist. The Bronx's own ratio of 1.39 does not depend on this choice.
+- **The ratio is not the whole gap.** The expected rate already allows for race and ethnicity, so the ratio can hide part of a gap that is linked to them. The Bronx rate was 1.70 times the state rate in 2023, against a ratio of 1.39.
+- **Do not use ZIP ratios for 2014.** The state's expected rates by ZIP for that year do not fit the years around them. Added up, the Bronx ZIPs give a ratio of 0.76, and the state's county file gives 1.44. The Tableau data file leaves these ratios blank. The exports and the Excel workbook still hold them. [More in the source notes](docs/SOURCES.md#known-problems-in-the-sources).
+- **Costs are estimates.** They are charges times each hospital's cost ratio, not what anyone paid. One ratio looks too high: BronxCare's estimated cost is 1.77 times its charges. If its stays cost the same as those at other New York City hospitals, the $3.39 billion total would be about $3.29 billion.
+- **Places are approximate.** Each ZIP is assigned to the county that holds most of its land, and in the 2024 records each 3-digit ZIP is assigned to one area. For rates, a region is where patients live. For hospital tables, it is where the hospital is.
 - **The project describes. It does not explain.** Nothing here shows why a rate is high.
 
 ## Run it yourself
