@@ -18,7 +18,7 @@ All files were read on December 21, 2026. Raw files are not committed; `sas/01_i
 
 ## Rules taken from the sources
 
-- **Counts of 1 to 10 are left blank.** SPARCS Mandatory Publication Guidelines (August 2025) point users to the
+- **The dashboards and the workbook leave counts of 1 to 10 blank.** SPARCS Mandatory Publication Guidelines (August 2025) point users to the
   CMS cell-size policy. Those guidelines bind people who obtain restricted SPARCS files; this project uses only
   public files and borrows the 1 to 10 cut-off by choice. It does not claim to meet the full policy, because it keeps
   the rates that the state publishes. With restricted data, blank cells alone would not be enough.
