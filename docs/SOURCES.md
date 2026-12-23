@@ -18,9 +18,10 @@ All files were read on December 21, 2026. Raw files are not committed; `sas/01_i
 
 ## Rules taken from the sources
 
-- **Counts of 1 to 10 are suppressed.** SPARCS Mandatory Publication Guidelines (August 2025) point users to the
-  CMS cell-size policy. Those guidelines bind people who obtain restricted SPARCS files; this project uses only the
-  public file and follows the rule by choice.
+- **Counts of 1 to 10 are left blank.** SPARCS Mandatory Publication Guidelines (August 2025) point users to the
+  CMS cell-size policy. Those guidelines bind people who obtain restricted SPARCS files; this project uses only
+  public files and borrows the 1 to 10 cut-off by choice. It does not claim to meet the full policy, because it keeps
+  the rates that the state publishes. With restricted data, blank cells alone would not be enough.
 - **Fewer than 20 events is flagged unreliable.** New York State Department of Health, "Rates Based on Small Numbers".
 - **Survey estimates** follow the NYC Health Department's reliability flowchart (March 2017): relative standard
   error, sample size and confidence interval width, checked on both levels of each yes/no question.

@@ -25,7 +25,7 @@ Start with the [four-page data brief](brief/preventable_ny_brief.pdf).
 | Piece | What it does | Tool |
 | :- | :- | :- |
 | [Data brief](brief/preventable_ny_brief.pdf) | Four pages: findings, map, boroughs, methods | SAS results, Python charts |
-| [Analysis programs](sas) | Import, checks, rates, age adjustment, survey estimates, suppression, exports | SAS |
+| [Analysis programs](sas) | Import, checks, rates, age adjustment, survey estimates, small-number rules, exports | SAS |
 | [Run logs](logs) | The saved log of every program, with no errors or warnings | SAS |
 | [ZIP atlas](https://public.tableau.com/views/PreventableNY/ZIPatlas) ([data files](tableau)) | Map of 16 measures with a ZIP lookup, a funnel chart for chance, county trends and a methods page | Tableau |
 | [Scorecard](powerbi/preventable_ny_scorecard.pdf) ([project files](powerbi)) | Counties, hospitals with drill-through, data quality, one security role per region | Power BI |
@@ -52,7 +52,7 @@ The three answers: [District 17 ZIP codes](requests/request_1_council_district.p
 - **Funnel limits.** Two separate tests, each at 95% and 99.8%. The chance-only limits are exact Poisson limits. The widened limits use a z score on the square-root scale, divided by the square root of an overdispersion factor (Spiegelhalter's method, factor 5.6 for the overall measure).
 - **Age adjustment.** Direct method, `PROC STDRATE`, 2000 US standard population.
 - **Survey estimates.** `PROC SURVEYFREQ` with the survey's strata and weights, checked against the NYC Health Department's reliability rules.
-- **Small numbers.** Counts of 1 to 10 are suppressed. Rates based on fewer than 20 stays are marked unreliable. [Suppression log](exports/qa_suppression_log.csv).
+- **Small numbers.** Counts of 1 to 10 are left blank and labelled "Suppressed" in the tools. Rates based on fewer than 20 stays are marked unreliable. The blanks are a caution for readers, not privacy protection: the project uses only public data and keeps the rates that the state publishes. [Log of blank cells](exports/qa_suppression_log.csv).
 
 ## Limits
 
