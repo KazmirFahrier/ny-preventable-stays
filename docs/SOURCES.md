@@ -25,4 +25,16 @@ All files were read on December 21, 2026. Raw files are not committed; `sas/01_i
 - **Survey estimates** follow the NYC Health Department's reliability flowchart (March 2017): relative standard
   error, sample size and confidence interval width, checked on both levels of each yes/no question.
 - **ZIP rates divide by ZIP population.** The dataset overview (November 2025) says so. ZIPs under 20 people were left
-  out through 2022, and ZIPs under 200 people from 2023.
+  out through 2022, and ZIPs under 200 people from 2023. The file has 1,565 ZIPs in 2022 and 1,490 in 2023, so do not
+  compare counts of ZIPs across those two years.
+
+## Known problems in the sources
+
+- **Expected rates by ZIP for 2014 look wrong.** In 15 of the 16 current measures they do not line up with the expected
+  rates for 2013 or 2015. Asthma at ages 18 to 39 is the exception. For the overall measure, the Bronx ZIPs added up give
+  a ratio of 0.76, and the state's county file gives 1.44. The Bronx's observed rates for 2014 agree in the two files,
+  so the fault is in the expected rates. Ratios by ZIP for 2014 should not be used. They are blank in the Tableau data file. County ratios and all 2023 results are not affected.
+- **Two ZIPs have no population estimate.** The Census Bureau withheld the 2020-2024 estimates for Brentwood (11717) and
+  Wyandanch (11798) after a problem with some 2020 interviews
+  ([ACS errata 148](https://www.census.gov/programs-surveys/acs/technical-documentation/errata/148.html)). Their rates are
+  shown, but they could not be tested on the funnel.

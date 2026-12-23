@@ -15,6 +15,10 @@ bx_hi = ((q.funnel_result_adj == A) & (q.borough == "Bronx")).sum(); bx_n = (q.b
 top_ok = (top.status_adj == A).sum(); high = (q.oe_ratio >= 1.5).sum(); high_nyc = ((q.oe_ratio >= 1.5) & q.borough.notna()).sum()
 small = q.reliability.isin(["Suppressed", "Unreliable"]).sum(); untested = (q.reliability == "Not tested").sum()
 rc = recon.result.value_counts(); breaks = int(year.new_version.sum()); phi = q.phi.iloc[0]
+# One hospital's cost ratio looks too high: what the total would be at the average cost of other New York City hospitals
+hosp = rd("fact_stays_2024").groupby("facility_id")[["stays", "cost", "charges"]].sum().join(rd("dim_hospital").set_index("facility_id"))
+bxc = hosp.loc[1178]; nyc = hosp[(hosp.region == "New York City") & (hosp.index != 1178)]
+alt_cost = hosp.cost.sum() - bxc.cost + bxc.stays * nyc.cost.sum() / nyc.stays.sum()
 doc = "Has a personal doctor"; lo200, hi400 = "Income under 200% of poverty", "Income 400% or more"; care = "Needed medical care but did not get it"
 rows = "".join(f"<tr><th>{r.borough}</th><td>{n(r.pqi_rate_2023)}</td><td>{n(r.pqi_expected_2023)}</td><td><b>{r.oe_ratio:.2f}</b></td><td>{r.doctor_pct_2022:.1f}% <i>{r.doctor_ci[1:-1].replace(', ',' to ')}</i></td><td>{r.insured_pct_2022:.1f}% <i>{r.insured_ci[1:-1].replace(', ',' to ')}</i></td></tr>" for r in bor.itertuples())
 crow = "".join(f"<tr><th>{r.condition}</th><td>{n(r.stays)}</td><td>{r.median_los:.0f}</td><td>{usd(r.median_cost)}</td><td>{pct(r.medicaid_share)}</td></tr>" for r in cond.sort_values("stays", ascending=False).itertuples())
@@ -57,7 +61,7 @@ footer{{position:absolute;left:.7in;right:.7in;bottom:.36in;font-size:7.9pt;colo
 <p class=c>Seven diagnosis groups from 2024 hospital records, by the patient's 3-digit ZIP. This approximates preventable stays; it is not the official measure.</p>
 <h2 class=s>These stays cost hospitals about ${allc.sum_cost/1e9:.1f} billion in 2024</h2>
 <table><thead><tr><th>Diagnosis group, adults, 2024</th><th>Stays</th><th>Median days</th><th>Median cost</th><th>Medicaid first payer</th></tr></thead><tbody>{crow}</tbody></table>
-<p class=c>Cost is the state's estimate: charges times each hospital's cost ratio. It is not what anyone paid.</p>{foot(3)}</section>
+<p class=c>Cost is the state's estimate: charges times each hospital's cost ratio. It is not what anyone paid. One ratio looks too high: BronxCare's estimated cost is {bxc.cost/bxc.charges:.2f} times its charges. If its stays cost the same as at other New York City hospitals, the total of ${allc.sum_cost/1e9:.2f} billion would be about ${alt_cost/1e9:.2f} billion.</p>{foot(3)}</section>
 <section class=m><h2>How to read these numbers</h2>
 <h3>The series breaks {breaks} times, so there is no single trend</h3>
 <p>The published rate was {n(st[2009])} in 2009 and {n(st[2023])} in 2023. The state recalculates with new federal software in most years, and each version defines the measures a little differently. This brief compares years only when they share a version. The rate rose {pct(st[2023]/st[2022]-1,1)} from 2022 to 2023, the latest such pair.</p>
@@ -66,11 +70,11 @@ footer{{position:absolute;left:.7in;right:.7in;bottom:.36in;font-size:7.9pt;colo
 <h3>Methods</h3><ul>
 <li><b>Ratios</b> divide the state's observed rate by its expected rate.</li>
 <li><b>ZIP counts</b> are rebuilt from the published rate and the 2020-2024 American Community Survey. Added up, they give a state rate {pct(abs(chk.difference),1)} above the published one.</li>
-<li><b>Funnel limits</b> are exact Poisson limits at 95% and 99.8%, then widened by an overdispersion factor of {phi:.1f}.</li>
+<li><b>Funnel limits</b> come from two tests, each at 95% and 99.8%. The chance-only limits are exact Poisson limits. The widened limits divide a z score by the square root of an overdispersion factor of {phi:.1f}. Other reasonable ways to widen them give a different list, so read the {wide_hi} ZIPs as a shortlist.</li>
 <li><b>Age adjustment</b> uses the direct method and the 2000 US standard population, in four adult age groups.</li></ul>
 <h3>Checks and limits</h3><ul>
 <li><b>Hospital totals.</b> The 2024 records hold {n(tot.all_rows)} stays, {pct(abs(tot.gap_pct),2)} fewer than the state's facility table. {rc['Within 0.5%']} of {len(recon)} hospitals match within 0.5%. {rc['Over 0.5%, explained']} have a larger gap with a likely reason, and {rc['Over 0.5%, not explained']} have a gap this project could not explain.</li>
-<li><b>Small numbers.</b> Counts of 1 to 10 are suppressed, and rates based on fewer than 20 stays are marked unreliable. {small} ZIPs fall under one of these rules for the overall measure. {['No','One','Two','Three'][untested]} more could not be tested because the Census has no population for them.</li>
+<li><b>Small numbers.</b> Counts of 1 to 10 are suppressed, and rates based on fewer than 20 stays are marked unreliable. {small} ZIPs fall under one of these rules for the overall measure. {['No','One','Two','Three'][untested]} more could not be tested because the Census Bureau published no population estimate for them.</li>
 <li><b>Diagnosis groups are not the official measure.</b> The official one uses diagnosis codes the public file leaves out. {n(np_.stays.sum())} stays from out of state or with no ZIP are not in the area rates.</li>
 <li><b>The brief describes; it does not explain.</b> It says where rates are high, not why.</li></ul>
 <h3>Sources</h3>
